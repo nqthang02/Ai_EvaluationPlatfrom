@@ -1,9 +1,10 @@
 import logging
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from ai_engine.embeddings.base_embedder import EmbeddingError
-from ai_engine.generation.base_llm_client import LlmError, LlmRateLimitError
+from ai_engine.generation.base_llm_client import LlmError, LlmMessage, LlmRateLimitError
 from ai_engine.pipeline.rag_pipeline import RagPipeline
 from ai_engine.pipeline.rag_result import RagResult
 from app.core.exceptions import AppError
@@ -17,6 +18,9 @@ from app.services.model_config_service import ModelConfigService
 logger = logging.getLogger(__name__)
 
 _TITLE_LENGTH = 60
+# Giới hạn lịch sử truyền vào LLM (6 tin nhắn = 3 cặp hỏi-đáp gần nhất) để giữ prompt gọn và ít nhiễu.
+_MAX_HISTORY_MESSAGES = 6
+_MAX_HISTORY_CHARS = 600
 
 
 @dataclass(frozen=True)
@@ -35,15 +39,25 @@ class ChatService:
         self._configs = configs
         self._pipeline = pipeline
 
-    def ask(self, user: User, question: str, session_id: uuid.UUID | None, config_id: uuid.UUID | None) -> ChatTurn:
+    def ask(
+        self,
+        user: User,
+        question: str,
+        session_id: uuid.UUID | None,
+        config_id: uuid.UUID | None,
+        *,
+        document_ids: Sequence[uuid.UUID] | None = None,
+    ) -> ChatTurn:
         question = question.strip()
         if not question:
             raise AppError(422, "validation_error", "Câu hỏi rỗng")
         config = self._configs.resolve_for_use(user, config_id)
+        history: list[LlmMessage] = []
         if session_id is not None:
             chat = self._chats.get_session_for_user(user.id, session_id)
             if chat is None:
                 raise AppError(404, "not_found", "Không tìm thấy cuộc hội thoại")
+            history = self._recent_history(chat)
         else:
             chat = self._chats.create_session(user.id, question[:_TITLE_LENGTH])
 
@@ -51,7 +65,12 @@ class ChatService:
 
         try:
             result = self._pipeline.run(
-                self._chats.db_session, question=question, user_id=user.id, config=self._configs.to_rag_config(config)
+                self._chats.db_session,
+                question=question,
+                user_id=user.id,
+                config=self._configs.to_rag_config(config),
+                document_ids=document_ids,
+                history=history,
             )
         except LlmRateLimitError as error:
             self._record_failure(chat, config, str(error))
@@ -98,6 +117,18 @@ class ChatService:
         if chat is None:
             raise AppError(404, "not_found", "Không tìm thấy cuộc hội thoại")
         return chat
+
+    def _recent_history(self, chat: ChatSession) -> list[LlmMessage]:
+        messages = self._chats.list_messages(chat)
+        valid = [
+            m
+            for m in messages
+            if m.role in ("user", "assistant") and not m.error_message and (m.content or "").strip()
+        ]
+        return [
+            LlmMessage(m.role, m.content.strip()[:_MAX_HISTORY_CHARS])
+            for m in valid[-_MAX_HISTORY_MESSAGES:]
+        ]
 
     def _record_failure(self, chat: ChatSession, config: ModelConfiguration, reason: str) -> None:
         # Giữ lại câu hỏi và lỗi trong lịch sử, để người dùng thấy câu nào đã thất bại.

@@ -9,6 +9,7 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     session_id: uuid.UUID | None = None
     model_configuration_id: uuid.UUID | None = None
+    document_ids: list[uuid.UUID] | None = Field(default=None, max_length=20)
 
 
 class CitationResponse(BaseModel):

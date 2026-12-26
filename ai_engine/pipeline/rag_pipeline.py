@@ -18,10 +18,15 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from ai_engine.embeddings.base_embedder import Embedder
-from ai_engine.generation.base_llm_client import LlmClient
+from ai_engine.generation.base_llm_client import LlmClient, LlmMessage
 from ai_engine.generation.cost_estimator import PriceTable
-from ai_engine.generation.prompt_templates import INSUFFICIENT_CONTEXT_ANSWER, build_answer_messages
+from ai_engine.generation.prompt_templates import (
+    HARDENED_PROMPT_VERSION,
+    INSUFFICIENT_CONTEXT_ANSWER,
+    build_answer_messages,
+)
 from ai_engine.pipeline.context_builder import build_context_blocks, extract_citations
+from ai_engine.pipeline.prompt_guard import inspect_user_question, leaks_system_prompt
 from ai_engine.pipeline.rag_config import RAGConfig
 from ai_engine.pipeline.rag_result import Citation, RagResult
 from ai_engine.retrieval.metadata_filters import RetrievalScope
@@ -53,13 +58,24 @@ class RagPipeline:
         user_id: uuid.UUID,
         config: RAGConfig,
         document_ids: Sequence[uuid.UUID] | None = None,
+        history: Sequence[LlmMessage] | None = None,
     ) -> RagResult:
         started = self._clock()
         question = question.strip()
         if not question:
             raise ValueError("Câu hỏi rỗng")
 
-        query_vector = self._embedder.embed_query(question)
+        prior_messages = tuple(history or ())
+        effective_question = question
+        use_guard = config.prompt_version == HARDENED_PROMPT_VERSION and config.uses_llm
+        if use_guard:
+            decision = inspect_user_question(question)
+            if decision.blocked:
+                return self._result(INSUFFICIENT_CONTEXT_ANSWER, True, [], [], "llm", config, started, 0, 0)
+            effective_question = decision.sanitized_question
+
+        retrieval_query = _contextualize_query(effective_question, prior_messages)
+        query_vector = self._embedder.embed_query(retrieval_query)
         chunks = retrieve(session, query_vector, RetrievalScope(user_id, document_ids), top_k=config.top_k)
 
         if not chunks:
@@ -68,10 +84,14 @@ class RagPipeline:
         if not config.uses_llm:
             return self._result(_extractive_answer(chunks), False, chunks, _cite_all(chunks), "extractive", config, started, None, None)
 
-        messages = build_answer_messages(config.prompt_version, question, build_context_blocks(chunks))
+        messages = build_answer_messages(
+            config.prompt_version, effective_question, build_context_blocks(chunks), history=prior_messages
+        )
         llm = self._llm_for(config)
         generated = llm.generate(messages, temperature=config.temperature, max_tokens=config.max_answer_tokens)
         answer = generated.text
+        if use_guard and leaks_system_prompt(answer, messages[0].content):
+            answer = INSUFFICIENT_CONTEXT_ANSWER
         insufficient = _is_refusal(answer)
         citations = [] if insufficient else extract_citations(answer, chunks)
         return self._result(
@@ -124,3 +144,14 @@ def _extractive_answer(chunks: Sequence[RetrievedChunk]) -> str:
 
 def _cite_all(chunks: Sequence[RetrievedChunk]) -> list[Citation]:
     return [Citation(number=number, chunk=chunk) for number, chunk in enumerate(chunks, start=1)]
+
+
+def _contextualize_query(question: str, history: Sequence[LlmMessage]) -> str:
+    """Bổ sung ngữ cảnh từ câu hỏi gần nhất khi người dùng hỏi nối tiếp trong cùng phiên chat."""
+    if not history:
+        return question
+    recent_users = [m.content.strip() for m in history if m.role == "user" and m.content.strip()]
+    if not recent_users:
+        return question
+    last_user = recent_users[-1][:240]
+    return f"{last_user} — {question}"

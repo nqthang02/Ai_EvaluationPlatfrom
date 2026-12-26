@@ -51,7 +51,13 @@ def ask(
     current_user: User = Depends(get_current_user),
     service: ChatService = Depends(get_chat_service),
 ) -> ChatAnswerResponse:
-    turn = service.ask(current_user, payload.question, payload.session_id, payload.model_configuration_id)
+    turn = service.ask(
+        current_user,
+        payload.question,
+        payload.session_id,
+        payload.model_configuration_id,
+        document_ids=payload.document_ids,
+    )
     result = turn.result
     sources = [_source(c.rank, c.chunk_id, c.filename, c.page_number, c.score, c.content) for c in result.contexts]
     by_number = {source.number: source for source in sources}

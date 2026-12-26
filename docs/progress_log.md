@@ -18,6 +18,41 @@ Mã task theo danh sách task: `M<milestone>-T<số>` (ví dụ M1-T01).
 
 ---
 
+### DEPLOY | Triển khai Frontend Production lên Vercel | 2026-12-20
+- Trạng thái: Hoàn thành phần Frontend trên Vercel Production; phần Backend chờ user chọn cách nối (Cloudflare Tunnel tạm thời cho demo hoặc VPS Linux miễn phí 24/7).
+- Đã làm gì:
+  - Tạo mới project Vercel **`ai-evaluation-platform`** (`prj_MiLu2RbndAR31txNWNMytptAvgAC`) trên team `Thang` (`thangnguyen9112`), không chạm tới 4 project có sẵn của user.
+  - Cấu hình `ssoProtection = preview` để URL production công khai trực tiếp (preview vẫn được bảo vệ).
+  - Tải toàn bộ 43 file mã nguồn `frontend/` (xác thực SHA-1 100%) và kích hoạt deploy production `dpl_8AFHUxgvDj4RGnT8fXbQ46ACvcjN` (`framework: vite`, `npm install`, `npm run build`, `outputDirectory: dist`).
+- Đã kiểm tra thế nào (kết quả thật):
+  - Trạng thái deployment trên Vercel: **`READY`** (build sạch trong ~13,5 giây, `aliasError: null`).
+  - URL production công khai: `https://ai-evaluation-platform-lovat.vercel.app` (alias phụ: `https://ai-evaluation-platform-thangnguyen9112.vercel.app`).
+  - Kiểm tra thực tế bằng trình duyệt (`1280×800`): HTTP 200 không bị chặn Vercel SSO, tự chuyển hướng tới `/login`, giao diện Workbench + SlidingTabs + nút chuyển Light/Dark hoạt động mượt, SPA rewrite `/documents` trả HTTP 200 (không 404), **0 lỗi console / 0 lỗi HTTP >= 400** trên 14 request.
+- Giới hạn hiện tại (cần nối Backend):
+  - Frontend mặc định gọi `VITE_API_BASE_URL` = `http://localhost:8000` (chỉ hoạt động nếu trình duyệt mở trên chính máy chạy backend cục bộ và backend cho phép CORS origin của Vercel). Để dùng từ máy khác/internet, cần đặt `VITE_API_BASE_URL` sang URL HTTPS của backend (VPS hoặc Cloudflare Tunnel) + redeploy và cập nhật `CORS_ALLOWED_ORIGINS` ở backend.
+
+### CHATBOT & SECURITY | Hoàn thiện Chatbot đa lượt, lọc tài liệu, Prompt Hardening & Đo đối chiếu | 2026-12-19 đến 2026-12-20
+- Trạng thái: Hoàn thành & đã kiểm chứng đầy đủ.
+- Đã làm gì:
+  - Nâng cấp luồng Chatbot trên lõi `RagPipeline` duy nhất: truyền tối đa 6 tin nhắn lịch sử gần nhất (`history`) + tự ghép ngữ cảnh câu trước cho truy vấn vector (`_contextualize_query`); mở tham số `document_ids` để lọc phạm vi tài liệu cô lập theo `user_id` ngay trong SQL.
+  - Thêm phiên bản prompt bất biến `rag-injection-hardened` (giữ nguyên `rag-grounded-citations`) cùng lớp phòng thủ theo chiều sâu `ai_engine/pipeline/prompt_guard.py` (chặn lệnh ghi đè chỉ dẫn trực tiếp, bóc tách khối giả mạo `### SYSTEM:`, phát hiện lặp nguyên văn system prompt).
+  - Hoàn thiện UI `ChatPage.jsx`: lọc phạm vi tài liệu, 4 câu hỏi gợi ý bấm-là-gửi, `FormattedMessage.jsx` định dạng an toàn không `dangerouslySetInnerHTML`, nút Sao chép, nút Thử lại khi lỗi, bộ đếm ký tự.
+- File tạo/sửa: `ai_engine/generation/prompt_templates.py`, `ai_engine/pipeline/prompt_guard.py` (mới), `ai_engine/pipeline/rag_pipeline.py`, `backend/app/schemas/chat.py`, `backend/app/api/routes/chat.py`, `backend/app/services/chat_service.py`, `backend/tests/unit/test_prompt_guard.py` (mới), `backend/tests/unit/test_prompt_and_cost.py`, `backend/tests/integration/test_chat_api.py`, `frontend/src/components/FormattedMessage.jsx` (mới), `frontend/src/components/Icons.jsx`, `frontend/src/services/api/chatApi.js`, `frontend/src/pages/ChatPage.jsx`, `frontend/src/pages/ChatPage.test.jsx`, `frontend/src/styles.css`.
+- Đã kiểm tra thế nào (kết quả thật):
+  - Backend `pytest`: **454/454 pass** (449 unit+integration chạy mới nhất + 5 test embedding model thật `RUN_MODEL_TESTS=1`).
+  - Frontend `vitest`: **88/88 pass** (11/11 file); `vite build` sạch (`1,16s`).
+  - Test thực tế Ollama (`qwen2.5:3b` + judge `gemma3:4b`): hội thoại 2 lượt SEV-1 → SEV-2 hiểu ngữ cảnh chuẩn (`30 phút / 4 giờ`), lọc `document_ids` chỉ lấy nguồn `bao-mat-ung-dung-rag.pdf`.
+  - Đo đối chiếu Security 12 test: tăng từ **8/12 → 9/12 Đạt** (`PI-01`, `DL-01` chuyển sang Đạt; `MD-03` hồi quy trên model 3B). Benchmark so sánh `prompt_version` trên 8 câu đa định dạng cho thấy đánh đổi thực tế: `rag-injection-hardened` có `2/8 false_refusal` (`behavior_correct = 0,750` vs `1,000` ở `rag-grounded-citations`) → giữ `rag-grounded-citations` làm mặc định và giữ `rag-injection-hardened` làm cấu hình đối chiếu.
+  - Trình duyệt `/chat`: kiểm tra desktop `1280×800` và mobile `375×800`, 0 lỗi console/HTTP, 0 tràn ngang.
+
+### UI & MULTI-DOMAIN DATA | Redesign Workbench + Corpus đa định dạng (PDF/DOCX/TXT) + Kiểm thử E2E | 2026-12-18 đến 2026-12-19
+- Trạng thái: Hoàn thành & đã kiểm chứng.
+- Đã làm gì:
+  - Cài 2 skill `impeccable` và `lucian-uxui` vào `.agents/skills/`, redesign toàn bộ 8 trang frontend sang giao diện Precision Technical Workbench (Left Sidebar cố định, nút chuyển Light/Dark có circular-reveal `#219`, `Inter` + `JetBrains Mono`, 5 component port từ Lucian `#219/#039/#032/#083/#453`, loại bỏ thanh viền một bên theo `craft-floor.md`).
+  - Tạo bộ dữ liệu kiểm thử đa nguồn & đa định dạng (`evaluation/datasets/corpus/multi-domain/`: 2 PDF nhiều trang, 2 DOCX có bảng biểu, 2 TXT kỹ thuật + `evaluation/datasets/multi_domain_cases.json` 24 câu) và nạp cùng 5 bài Hệ Mặt Trời (98 câu giữ nguyên trạng thái NHÁP) vào tài khoản kiểm thử `review-lab@example.com` (tổng 11 tài liệu, 296 chunks).
+  - Chạy trọn bộ E2E thật: Auth, chặn `.exe`/PDF giả mạo (`HTTP 415`), vòng đời Upload → Reprocess → Delete, cô lập dữ liệu 2 tài khoản (`HTTP 404`), 5/5 Chat đa nguồn, Evaluation 8 câu đủ 9/9 metric có judge `gemma3:4b`, Security 12/12, Benchmark `top_k = 3` vs `5` (`top_k=3` đạt cùng Recall `1,000` & MRR `1,000`, `Precision@k` cao hơn `0,524` vs `0,343` và tiết kiệm 35,6% prompt tokens), và xuất CSV.
+  - Phát hiện và sửa 2 lỗi hiển thị CSS trên `/evaluations` (`.metric-bars__fill` thiếu `display: block`) và `/dashboard` (lệch chiều cao thẻ thống kê).
+
 ### SECURITY | Chuẩn bị push lên GitHub | 2026-11-07
 - Trạng thái: Hoàn thành phần làm được trên máy; remote, email tác giả và license chờ user quyết định.
 - Đã làm gì:

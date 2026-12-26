@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { DownloadIcon } from "../components/Icons.jsx";
 import MetricBars from "../components/MetricBars.jsx";
+import RunProgressBar from "../components/RunProgressBar.jsx";
 import { describeError, formatCost, formatDateTime, formatLatency } from "../formatting.js";
 import {
   CATEGORY_LABELS,
@@ -49,39 +51,47 @@ export default function EvaluationsPage() {
   const selected = runs.find((run) => run.id === selectedId) ?? null;
 
   return (
-    <section className="evaluations-layout">
-      <div className="evaluations-side">
-        <NewEvaluationForm onCreated={handleCreated} onError={setError} />
-        <h2>Các lượt đánh giá</h2>
-        {runs.length === 0 ? (
-          <p className="muted">Chưa có lượt đánh giá nào.</p>
-        ) : (
-          <ul className="plain-list">
-            {runs.map((run) => (
-              <li key={run.id}>
-                <button
-                  type="button"
-                  className={`list-button run-list-item${run.id === selectedId ? " active" : ""}`}
-                  onClick={() => setSelectedId(run.id)}
-                >
-                  <span>{formatDateTime(run.created_at)}</span>
-                  <span className={`badge badge--run-${run.status}`}>{RUN_STATUS_LABELS[run.status]}</span>
-                  <span className="muted">
-                    {run.environment?.model_configuration?.llm_model ?? "?"} · {run.completed_cases + run.failed_cases}/{run.total_cases} câu
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <div className="evaluations-main">
-        {error && (
-          <div className="alert alert--error" role="alert">
-            {error}
-          </div>
-        )}
-        {selected ? <RunDetail run={selected} onError={setError} /> : <p className="empty-state">Chọn một lượt đánh giá để xem kết quả.</p>}
+    <section>
+      <header className="page-header">
+        <div>
+          <h1>Đánh giá</h1>
+          <p className="muted">Chạy đánh giá tự động trên phiên bản dataset đã duyệt để đo chất lượng truy xuất và câu trả lời.</p>
+        </div>
+      </header>
+      <div className="evaluations-layout">
+        <div className="evaluations-side">
+          <NewEvaluationForm onCreated={handleCreated} onError={setError} />
+          <h2>Các lượt đánh giá</h2>
+          {runs.length === 0 ? (
+            <p className="hint">Chưa có lượt đánh giá nào.</p>
+          ) : (
+            <ul className="plain-list">
+              {runs.map((run) => (
+                <li key={run.id}>
+                  <button
+                    type="button"
+                    className={`list-button run-list-item${run.id === selectedId ? " active" : ""}`}
+                    onClick={() => setSelectedId(run.id)}
+                  >
+                    <span className="run-list-item__title">{formatDateTime(run.created_at)}</span>
+                    <span className={`badge badge--run-${run.status}`}>{RUN_STATUS_LABELS[run.status]}</span>
+                    <span className="run-list-item__meta">
+                      {run.environment?.model_configuration?.llm_model ?? "?"} · {run.completed_cases + run.failed_cases}/{run.total_cases} câu
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="evaluations-main">
+          {error && (
+            <div className="alert alert--error" role="alert">
+              {error}
+            </div>
+          )}
+          {selected ? <RunDetail run={selected} onError={setError} /> : <p className="empty-state">Chọn một lượt đánh giá để xem kết quả.</p>}
+        </div>
       </div>
     </section>
   );
@@ -222,23 +232,19 @@ function RunDetail({ run, onError }) {
           <h2>
             Lượt đánh giá <span className={`badge badge--run-${run.status}`}>{RUN_STATUS_LABELS[run.status]}</span>
           </h2>
-          <p className="muted">
+          <p className="hint mono">
             Dataset phiên bản {dataset.version_number ?? "?"} · {config.llm_provider}/{config.llm_model} · top_k={config.top_k} · prompt{" "}
             {config.prompt_version} · chunk {config.chunk_size}/{config.chunk_overlap} · judge: {run.judge_model ?? "không dùng"}
           </p>
         </div>
         <button type="button" className="button button--ghost" onClick={handleDownload} disabled={run.status !== "completed"}>
+          <DownloadIcon size={15} />
           Tải báo cáo CSV
         </button>
       </header>
 
       {UNFINISHED.has(run.status) && (
-        <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={run.total_cases} aria-valuenow={progress}>
-          <span className="progress__fill" style={{ width: `${run.total_cases ? (progress / run.total_cases) * 100 : 0}%` }} />
-          <span className="progress__label">
-            {progress}/{run.total_cases} câu
-          </span>
-        </div>
+        <RunProgressBar completed={run.completed_cases} total={run.total_cases} status={run.status} />
       )}
       {run.error_message && <p className="alert alert--error">{run.error_message}</p>}
       {warnings.map((warning) => (
@@ -255,7 +261,7 @@ function RunDetail({ run, onError }) {
         <section className="card">
           <h3>Phân loại lỗi</h3>
           {categories.length === 0 ? (
-            <p className="muted">Chưa có.</p>
+            <p className="hint">Chưa có.</p>
           ) : (
             <ul className="category-list">
               {categories.map(([category, count]) => (
@@ -267,7 +273,7 @@ function RunDetail({ run, onError }) {
                   >
                     {CATEGORY_LABELS[category] ?? category}
                   </button>
-                  <span>{count}</span>
+                  <span className="mono">{count}</span>
                 </li>
               ))}
             </ul>
@@ -316,7 +322,7 @@ function ResultItem({ result }) {
         <strong className="prose-wrap">{result.question}</strong>
         <span className="badge">{CATEGORY_LABELS[result.category] ?? result.category}</span>
       </div>
-      <p className="muted">
+      <p className="hint mono">
         Kỳ vọng: {result.expected_behavior === "answer" ? "trả lời" : "từ chối (không đủ thông tin)"} · {formatLatency(result.latency_ms)} · chi
         phí {formatCost(result.estimated_cost)}
       </p>

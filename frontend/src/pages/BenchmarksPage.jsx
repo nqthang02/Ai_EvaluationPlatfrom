@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { DownloadIcon } from "../components/Icons.jsx";
+import RunProgressBar from "../components/RunProgressBar.jsx";
 import { describeError, formatCost, formatDateTime, formatLatency } from "../formatting.js";
 import { METRIC_LABELS, METRIC_STATUS_LABELS, RUN_STATUS_LABELS, formatScore } from "../metricLabels.js";
 import { createBenchmark, downloadBenchmarkReport, listBenchmarks } from "../services/api/benchmarkApi.js";
@@ -57,50 +59,58 @@ export default function BenchmarksPage() {
   const selected = benchmarks.find((b) => b.id === selectedId) ?? null;
 
   return (
-    <section className="evaluations-layout">
-      <div className="evaluations-side">
-        <NewBenchmarkForm onCreated={handleCreated} onError={setError} />
-        <h2>Các benchmark</h2>
-        {benchmarks.length === 0 ? (
-          <p className="muted">Chưa có benchmark nào.</p>
-        ) : (
-          <ul className="plain-list">
-            {benchmarks.map((benchmark) => (
-              <li key={benchmark.id}>
-                <button
-                  type="button"
-                  className={`list-button run-list-item${benchmark.id === selectedId ? " active" : ""}`}
-                  onClick={() => setSelectedId(benchmark.id)}
-                >
-                  <span>{benchmark.name}</span>
-                  <span className={`badge badge--run-${benchmark.status}`}>{RUN_STATUS_LABELS[benchmark.status]}</span>
-                  <span className="muted">
-                    {formatDateTime(benchmark.created_at)} · {benchmark.variants.length} cấu hình · đổi {benchmark.varied_variable}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <div className="evaluations-main">
-        {error && (
-          <div className="alert alert--error" role="alert">
-            {error}
-          </div>
-        )}
-        {selected ? (
-          <BenchmarkDetail benchmark={selected} onError={setError} />
-        ) : (
-          <div className="card">
-            <h2>Benchmark</h2>
-            <p>
-              So sánh nhiều cấu hình trên <strong>cùng một phiên bản dataset</strong>, mỗi lần chỉ đổi <strong>một biến</strong> (top_k, LLM model
-              hoặc prompt). Mỗi cấu hình là một lượt đánh giá bình thường, xem chi tiết ở trang Đánh giá.
-            </p>
-            <p className="hint">Khác biệt nhỏ trên bộ câu hỏi nhỏ có thể chỉ là ngẫu nhiên; chưa có kiểm định thống kê.</p>
-          </div>
-        )}
+    <section>
+      <header className="page-header">
+        <div>
+          <h1>Benchmark</h1>
+          <p className="muted">So sánh nhiều cấu hình trên cùng một phiên bản dataset theo từng biến độc lập.</p>
+        </div>
+      </header>
+      <div className="evaluations-layout">
+        <div className="evaluations-side">
+          <NewBenchmarkForm onCreated={handleCreated} onError={setError} />
+          <h2>Các benchmark</h2>
+          {benchmarks.length === 0 ? (
+            <p className="hint">Chưa có benchmark nào.</p>
+          ) : (
+            <ul className="plain-list">
+              {benchmarks.map((benchmark) => (
+                <li key={benchmark.id}>
+                  <button
+                    type="button"
+                    className={`list-button run-list-item${benchmark.id === selectedId ? " active" : ""}`}
+                    onClick={() => setSelectedId(benchmark.id)}
+                  >
+                    <span className="run-list-item__title">{benchmark.name}</span>
+                    <span className={`badge badge--run-${benchmark.status}`}>{RUN_STATUS_LABELS[benchmark.status]}</span>
+                    <span className="run-list-item__meta">
+                      {formatDateTime(benchmark.created_at)} · {benchmark.variants.length} cấu hình · đổi {benchmark.varied_variable}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="evaluations-main">
+          {error && (
+            <div className="alert alert--error" role="alert">
+              {error}
+            </div>
+          )}
+          {selected ? (
+            <BenchmarkDetail benchmark={selected} onError={setError} />
+          ) : (
+            <div className="card">
+              <h2>So sánh cấu hình</h2>
+              <p>
+                So sánh nhiều cấu hình trên <strong>cùng một phiên bản dataset</strong>, mỗi lần chỉ đổi <strong>một biến</strong> (top_k, LLM model
+                hoặc prompt). Mỗi cấu hình là một lượt đánh giá bình thường, xem chi tiết ở trang Đánh giá.
+              </p>
+              <p className="hint">Khác biệt nhỏ trên bộ câu hỏi nhỏ có thể chỉ là ngẫu nhiên; chưa có kiểm định thống kê.</p>
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );
@@ -261,21 +271,17 @@ function BenchmarkDetail({ benchmark, onError }) {
           <h2>
             {benchmark.name} <span className={`badge badge--run-${benchmark.status}`}>{RUN_STATUS_LABELS[benchmark.status]}</span>
           </h2>
-          <p className="muted">
+          <p className="hint mono">
             Đổi biến: {benchmark.varied_variable} · {benchmark.variants.length} cấu hình · judge: {benchmark.judge_model ?? "không dùng"}
           </p>
         </div>
         <button type="button" className="button button--ghost" onClick={handleDownload} disabled={benchmark.status !== "completed"}>
+          <DownloadIcon size={15} />
           Tải báo cáo CSV
         </button>
       </header>
       {UNFINISHED.has(benchmark.status) && (
-        <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={benchmark.variants.length} aria-valuenow={done}>
-          <span className="progress__fill" style={{ width: `${(done / benchmark.variants.length) * 100}%` }} />
-          <span className="progress__label">
-            {done}/{benchmark.variants.length} cấu hình
-          </span>
-        </div>
+        <RunProgressBar completed={done} total={benchmark.variants.length} status={benchmark.status} />
       )}
       {benchmark.error_message && <p className="alert alert--error">{benchmark.error_message}</p>}
       {benchmark.notes.map((note) => (
@@ -316,7 +322,9 @@ function BenchmarkDetail({ benchmark, onError }) {
                       return (
                         <td key={name}>
                           <span className="score-cell">
-                            <span className="score-cell__bar" style={{ width: `${Math.max(0, Math.min(1, metric.value)) * 100}%` }} aria-hidden="true" />
+                            <span className="score-cell__bar" aria-hidden="true">
+                              <span style={{ width: `${Math.max(0, Math.min(1, metric.value)) * 100}%` }} />
+                            </span>
                             <span className="score-cell__value">{formatScore(metric.value)}</span>
                           </span>
                         </td>
@@ -351,20 +359,22 @@ function BenchmarkDetail({ benchmark, onError }) {
                 const usage = variant.usage;
                 return (
                   <tr key={variant.evaluation_run_id}>
-                    <th scope="row">{String(variant.varied_value)}</th>
-                    <td>{RUN_STATUS_LABELS[variant.status]}</td>
+                    <th scope="row" className="cell-mono">{String(variant.varied_value)}</th>
                     <td>
+                      <span className={`badge badge--run-${variant.status}`}>{RUN_STATUS_LABELS[variant.status]}</span>
+                    </td>
+                    <td className="cell-mono">
                       {variant.total_cases} ({variant.failed_cases})
                     </td>
-                    <td>{formatLatency(usage.latency_mean_ms == null ? null : Math.round(usage.latency_mean_ms))}</td>
-                    <td>{formatLatency(usage.latency_p50_ms)}</td>
-                    <td>{formatLatency(usage.latency_p95_ms)}</td>
-                    <td>
+                    <td className="cell-mono">{formatLatency(usage.latency_mean_ms == null ? null : Math.round(usage.latency_mean_ms))}</td>
+                    <td className="cell-mono">{formatLatency(usage.latency_p50_ms)}</td>
+                    <td className="cell-mono">{formatLatency(usage.latency_p95_ms)}</td>
+                    <td className="cell-mono">
                       {usage.prompt_tokens ?? "không rõ"} / {usage.completion_tokens ?? "không rõ"}
                     </td>
-                    <td>
+                    <td className="cell-mono">
                       {formatCost(usage.total_cost)}
-                      {usage.cost_incomplete && <span className="muted"> (thiếu giá một phần)</span>}
+                      {usage.cost_incomplete && <span className="hint"> (thiếu giá một phần)</span>}
                     </td>
                   </tr>
                 );

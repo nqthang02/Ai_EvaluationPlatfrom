@@ -1,8 +1,16 @@
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 
+import { BrandMark } from "../components/Icons.jsx";
+import SlidingTabs from "../components/SlidingTabs.jsx";
+import ThemeToggle from "../components/ThemeToggle.jsx";
 import { describeError } from "../formatting.js";
 import { useAuth } from "../hooks/useAuth.js";
+
+const AUTH_TABS = [
+  { value: "login", label: "Đăng nhập" },
+  { value: "register", label: "Đăng ký" },
+];
 
 export default function LoginPage() {
   const { status, login, register } = useAuth();
@@ -43,18 +51,17 @@ export default function LoginPage() {
 
   return (
     <div className="auth-page">
+      <div className="auth-page__theme">
+        <ThemeToggle />
+      </div>
       <div className="card auth-card">
-        <h1>AI Evaluation Platform</h1>
+        <div className="auth-card__brand">
+          <BrandMark size={28} />
+          <h1>AI Evaluation Platform</h1>
+        </div>
         <p className="muted">Đánh giá RAG, chất lượng LLM và kiểm thử bảo mật AI.</p>
 
-        <div className="tabs" role="tablist" aria-label="Chế độ">
-          <button type="button" role="tab" aria-selected={!isRegister} onClick={() => switchMode("login")}>
-            Đăng nhập
-          </button>
-          <button type="button" role="tab" aria-selected={isRegister} onClick={() => switchMode("register")}>
-            Đăng ký
-          </button>
-        </div>
+        <SlidingTabs tabs={AUTH_TABS} activeValue={mode} onChange={switchMode} ariaLabel="Chế độ" />
 
         <form onSubmit={handleSubmit} noValidate>
           <label>

@@ -3,10 +3,11 @@ import { request } from "./httpClient.js";
 const BASE = "/api/v1/chat";
 
 // Trả { session_id, message_id, answer, insufficient_context, mode, citations, sources, metrics, model_configuration_id }
-export function askQuestion({ question, sessionId, modelConfigurationId }) {
+export function askQuestion({ question, sessionId, modelConfigurationId, documentIds }) {
   const json = { question };
   if (sessionId) json.session_id = sessionId;
   if (modelConfigurationId) json.model_configuration_id = modelConfigurationId;
+  if (Array.isArray(documentIds) && documentIds.length > 0) json.document_ids = documentIds;
   return request(`${BASE}/messages`, { method: "POST", json });
 }
 

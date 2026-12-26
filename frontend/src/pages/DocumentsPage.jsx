@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { RefreshIcon } from "../components/Icons.jsx";
+import UploadDropzone from "../components/UploadDropzone.jsx";
 import {
   STATUS_LABELS,
   describeError,
@@ -27,9 +29,9 @@ export default function DocumentsPage() {
   const [loadError, setLoadError] = useState(null);
   const [uploads, setUploads] = useState([]); // kết quả từng file vừa tải: { name, ok, message }
   const [uploading, setUploading] = useState(false);
-  const [dragging, setDragging] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const [pollCount, setPollCount] = useState(0);
-  const fileInput = useRef(null);
+  const fileInputRef = useRef(null);
 
   const load = useCallback(async () => {
     try {
@@ -83,7 +85,7 @@ export default function DocumentsPage() {
     setPollCount(0);
     setOffset(0);
     await load();
-    if (fileInput.current) fileInput.current.value = "";
+    if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   async function handleDelete(document) {
@@ -108,7 +110,7 @@ export default function DocumentsPage() {
 
   function handleDrop(event) {
     event.preventDefault();
-    setDragging(false);
+    setDragActive(false);
     handleFiles(event.dataTransfer.files);
   }
 
@@ -117,32 +119,25 @@ export default function DocumentsPage() {
 
   return (
     <section>
-      <h1>Tài liệu</h1>
-      <p className="muted">Tải lên tài liệu PDF, DOCX hoặc TXT (UTF-8) để hệ thống xử lý và dùng cho hỏi đáp.</p>
+      <div className="page-header">
+        <div>
+          <h1>Tài liệu</h1>
+          <p className="muted">Tải lên tài liệu PDF, DOCX hoặc TXT (UTF-8) để hệ thống xử lý và dùng cho hỏi đáp.</p>
+        </div>
+      </div>
 
-      <div
-        className={`dropzone${dragging ? " dropzone--active" : ""}`}
+      <UploadDropzone
+        fileInputRef={fileInputRef}
+        dragActive={dragActive}
+        uploading={uploading}
         onDragOver={(event) => {
           event.preventDefault();
-          setDragging(true);
+          setDragActive(true);
         }}
-        onDragLeave={() => setDragging(false)}
+        onDragLeave={() => setDragActive(false)}
         onDrop={handleDrop}
-      >
-        <p>Kéo thả file vào đây hoặc</p>
-        <button type="button" className="button button--primary" disabled={uploading} onClick={() => fileInput.current?.click()}>
-          {uploading ? "Đang tải lên..." : "Chọn file"}
-        </button>
-        <input
-          ref={fileInput}
-          type="file"
-          multiple
-          accept={ACCEPTED_EXTENSIONS.join(",")}
-          hidden
-          aria-label="Chọn file tài liệu"
-          onChange={(event) => handleFiles(event.target.files)}
-        />
-      </div>
+        onFileChange={(event) => handleFiles(event.target.files)}
+      />
 
       {uploads.length > 0 && (
         <ul className="upload-results" aria-label="Kết quả tải lên">
@@ -162,7 +157,15 @@ export default function DocumentsPage() {
 
       <div className="toolbar">
         <h2>Danh sách ({page.total})</h2>
-        <button type="button" className="button button--ghost" onClick={() => { setPollCount(0); load(); }}>
+        <button
+          type="button"
+          className="button button--ghost"
+          onClick={() => {
+            setPollCount(0);
+            load();
+          }}
+        >
+          <RefreshIcon size={14} />
           Làm mới
         </button>
       </div>
@@ -194,15 +197,15 @@ export default function DocumentsPage() {
                     {document.filename}
                   </td>
                   <td>{formatContentType(document.content_type)}</td>
-                  <td>{formatFileSize(document.size_bytes)}</td>
+                  <td className="cell-mono">{formatFileSize(document.size_bytes)}</td>
                   <td>
                     <span className={`badge badge--${document.status}`}>{STATUS_LABELS[document.status] ?? document.status}</span>
                     {document.status === "failed" && document.error_message && (
                       <div className="cell-error">{document.error_message}</div>
                     )}
                   </td>
-                  <td>{document.chunk_count}</td>
-                  <td>{formatDateTime(document.created_at)}</td>
+                  <td className="cell-mono">{document.chunk_count}</td>
+                  <td className="cell-mono">{formatDateTime(document.created_at)}</td>
                   <td className="cell-actions">
                     {(document.status === "ready" || document.status === "failed") && (
                       <button type="button" className="button button--ghost button--small" onClick={() => handleReprocess(document)}>

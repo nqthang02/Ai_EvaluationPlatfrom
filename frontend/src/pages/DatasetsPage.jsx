@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { LockIcon, PlusIcon } from "../components/Icons.jsx";
 import TestCaseForm, { DIFFICULTY_LABELS, QUESTION_TYPE_LABELS } from "../components/TestCaseForm.jsx";
 import { describeError } from "../formatting.js";
 import {
@@ -171,7 +172,7 @@ export default function DatasetsPage() {
             </li>
           ))}
         </ul>
-        {datasets.length === 0 && <p className="muted">Chưa có dataset nào.</p>}
+        {datasets.length === 0 && <p className="hint">Chưa có dataset nào.</p>}
       </aside>
 
       <div className="datasets-main">
@@ -199,42 +200,50 @@ export default function DatasetsPage() {
           <p className="empty-state">Chọn hoặc tạo một dataset để quản lý câu hỏi đánh giá.</p>
         ) : (
           <>
-            <div className="toolbar">
-              <label className="chat-config">
-                Phiên bản
-                <select value={versionId ?? ""} onChange={(e) => setVersionId(e.target.value)}>
-                  {versions.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      Phiên bản {v.version_number} · {v.status === "reviewed" ? "đã duyệt" : "nháp"} · {v.test_case_count} câu
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="form-actions">
-                <button type="button" className="button button--ghost" onClick={handleNewVersion}>
-                  Tạo phiên bản mới từ bản này
-                </button>
-                {!frozen && (
-                  <button type="button" className="button button--primary" onClick={handleReview} disabled={!version?.test_case_count}>
-                    Duyệt và đóng băng
+            <div className="card">
+              <div className="toolbar" style={!frozen && editing ? { marginBottom: 0 } : undefined}>
+                <label className="chat-config">
+                  Phiên bản
+                  <select value={versionId ?? ""} onChange={(e) => setVersionId(e.target.value)}>
+                    {versions.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        Phiên bản {v.version_number} · {v.status === "reviewed" ? "đã duyệt" : "nháp"} · {v.test_case_count} câu
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="form-actions">
+                  <button type="button" className="button button--ghost" onClick={handleNewVersion}>
+                    Tạo phiên bản mới từ bản này
                   </button>
-                )}
+                  {!frozen && (
+                    <button type="button" className="button button--primary" onClick={handleReview} disabled={!version?.test_case_count}>
+                      Duyệt và đóng băng
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {frozen && (
+                <p className="notice" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                  <LockIcon size={15} />
+                  <span>Phiên bản đã duyệt: chỉ xem, không sửa. Tạo phiên bản mới nếu cần thay đổi.</span>
+                </p>
+              )}
+
+              {!frozen && !editing && (
+                <div className="form-actions">
+                  <button type="button" className="button button--primary" onClick={() => setEditing("new")}>
+                    <PlusIcon size={15} />
+                    Thêm câu hỏi
+                  </button>
+                  <button type="button" className="button button--ghost" onClick={() => importInput.current?.click()}>
+                    Nhập từ file CSV hoặc JSON
+                  </button>
+                  <input ref={importInput} type="file" accept=".csv,.json" hidden aria-label="Chọn file câu hỏi" onChange={handleImport} />
+                </div>
+              )}
             </div>
-
-            {frozen && <p className="notice">Phiên bản đã duyệt: chỉ xem, không sửa. Tạo phiên bản mới nếu cần thay đổi.</p>}
-
-            {!frozen && !editing && (
-              <div className="form-actions">
-                <button type="button" className="button button--primary" onClick={() => setEditing("new")}>
-                  Thêm câu hỏi
-                </button>
-                <button type="button" className="button button--ghost" onClick={() => importInput.current?.click()}>
-                  Nhập từ file CSV hoặc JSON
-                </button>
-                <input ref={importInput} type="file" accept=".csv,.json" hidden aria-label="Chọn file câu hỏi" onChange={handleImport} />
-              </div>
-            )}
 
             {editing && (
               <TestCaseForm
@@ -291,8 +300,12 @@ export default function DatasetsPage() {
                       <tr key={testCase.id}>
                         <td className="cell-wrap">{testCase.question}</td>
                         <td className="cell-wrap">{testCase.ground_truth_answer ?? <span className="muted">(không có đáp án)</span>}</td>
-                        <td>{QUESTION_TYPE_LABELS[testCase.question_type]}</td>
-                        <td>{DIFFICULTY_LABELS[testCase.difficulty]}</td>
+                        <td>
+                          <span className="badge badge--uploaded">{QUESTION_TYPE_LABELS[testCase.question_type]}</span>
+                        </td>
+                        <td>
+                          <span className={difficultyBadgeClass(testCase.difficulty)}>{DIFFICULTY_LABELS[testCase.difficulty]}</span>
+                        </td>
                         <td className="cell-wrap">
                           {testCase.reference_contexts.map((ref, i) => (
                             <div key={i} title={ref.text}>
@@ -306,7 +319,7 @@ export default function DatasetsPage() {
                               <button type="button" className="button button--ghost button--small" onClick={() => setEditing(testCase)}>
                                 Sửa
                               </button>
-                              <button type="button" className="button button--danger" onClick={() => handleDelete(testCase)}>
+                              <button type="button" className="button button--danger button--small" onClick={() => handleDelete(testCase)}>
                                 Xóa
                               </button>
                             </>
@@ -323,6 +336,13 @@ export default function DatasetsPage() {
       </div>
     </section>
   );
+}
+
+function difficultyBadgeClass(difficulty) {
+  if (difficulty === "easy") return "badge badge--ready";
+  if (difficulty === "medium") return "badge badge--processing";
+  if (difficulty === "hard") return "badge badge--failed";
+  return "badge badge--uploaded";
 }
 
 function describeErrorShort(error) {

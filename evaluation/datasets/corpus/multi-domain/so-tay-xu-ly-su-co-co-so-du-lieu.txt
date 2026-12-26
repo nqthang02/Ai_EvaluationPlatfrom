@@ -1,0 +1,14 @@
+Tài liệu kỹ thuật giả lập: Sổ tay vận hành và tối ưu PostgreSQL với pgvector
+Phiên bản tài liệu: 2026-Q4 | Chủ đề: Cơ sở dữ liệu vector cho hệ thống RAG
+
+1. Thiết kế bảng lưu trữ đoạn văn bản và vector nhúng
+Mỗi tài liệu sau khi phân tách được chia thành nhiều đoạn văn bản (chunk) lưu trong bảng document_chunks. Với mô hình nhúng cục bộ intfloat/multilingual-e5-small, mỗi vector có đúng 384 chiều và được chuẩn hóa độ dài đơn vị để tính khoảng cách cosine nhanh chóng. Cấu hình phân đoạn mặc định trong giai đoạn khởi đầu là 250 từ mỗi đoạn với độ chồng lấn (overlap) 50 từ nhằm giữ nguyên ngữ cảnh ở ranh giới câu.
+
+2. So sánh chỉ mục HNSW và IVFFlat trong pgvector
+Chỉ mục HNSW (Hierarchical Navigable Small World) mang lại tốc độ truy vấn nhanh và độ bao phủ (recall) cao mà không cần bước huấn luyện danh sách tâm cụm trước, nhưng tiêu tốn nhiều RAM hơn khi xây dựng. Tham số mặc định khuyến nghị khi khởi tạo chỉ mục HNSW cho kho dưới một triệu vector là m bằng 16 và ef_construction bằng 64. Ngược lại, chỉ mục IVFFlat tốn ít bộ nhớ hơn và dựng nhanh hơn, nhưng bắt buộc phải có đủ dữ liệu mẫu trước khi tạo chỉ mục và cần chạy lại khi phân phối dữ liệu thay đổi đáng kể.
+
+3. Nguyên tắc cô lập dữ liệu khi truy vấn vector
+Lỗi bảo mật nghiêm trọng thường gặp ở ứng dụng RAG nhiều người dùng là truy vấn Top-K vector trên toàn bảng rồi mới lọc theo mã người dùng ở tầng ứng dụng. Cách làm này vừa có nguy cơ rò rỉ dữ liệu nếu thiếu bước lọc sau, vừa trả về thiếu số lượng kết quả khi các vector gần nhất thuộc về người dùng khác. Quy tắc bắt buộc là điều kiện lọc user_id phải nằm trực tiếp trong mệnh đề WHERE của câu lệnh SQL kết hợp khóa ngoại kép trên bảng document_chunks.
+
+4. Bảo trì định kỳ và xử lý quá tải kết nối
+Quản trị viên cần bảo đảm tiến trình autovacuum hoạt động ổn định để dọn dẹp các phiên bản hàng cũ sau khi xử lý lại (reprocess) hoặc xóa tài liệu. Khi hệ thống gặp tình trạng cạn kiệt bể kết nối (connection pool exhaustion), biểu hiện là thời gian chờ truy vấn tăng vọt và phát sinh lỗi timeout ở tầng API. Biện pháp xử lý chuẩn gồm: giới hạn số kết nối tối đa mỗi tiến trình backend là 20 kết nối, đặt thời gian chờ truy vấn statement_timeout là 30 giây, và kiểm tra các giao dịch bị treo ở trạng thái idle in transaction lâu hơn 5 phút.

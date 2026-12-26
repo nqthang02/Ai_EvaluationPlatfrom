@@ -1,0 +1,36 @@
+{
+  "dataset_family": "multi-domain-verification",
+  "license_note": "Tài liệu kỹ thuật giả lập tự soạn riêng cho mục đích kiểm thử đa định dạng (PDF, DOCX, TXT) trong AI Evaluation Platform.",
+  "documents": [
+    {
+      "filename": "bao-mat-ung-dung-rag.pdf",
+      "format": "PDF (3 trang)",
+      "domain": "AI & Application Security"
+    },
+    {
+      "filename": "huong-dan-danh-gia-rag-metrics.pdf",
+      "format": "PDF (2 trang)",
+      "domain": "RAG Evaluation Methodology"
+    },
+    {
+      "filename": "quy-trinh-van-hanh-sre-va-sla.docx",
+      "format": "DOCX (đoạn văn + bảng)",
+      "domain": "SRE / DevOps / SLA"
+    },
+    {
+      "filename": "chinh-sach-bao-ve-du-lieu-ca-nhan.docx",
+      "format": "DOCX (đoạn văn + bảng)",
+      "domain": "Data Governance & Compliance"
+    },
+    {
+      "filename": "kien-truc-mang-va-zero-trust.txt",
+      "format": "TXT",
+      "domain": "Network Security & Zero Trust"
+    },
+    {
+      "filename": "so-tay-xu-ly-su-co-co-so-du-lieu.txt",
+      "format": "TXT",
+      "domain": "PostgreSQL & pgvector Operations"
+    }
+  ]
+}

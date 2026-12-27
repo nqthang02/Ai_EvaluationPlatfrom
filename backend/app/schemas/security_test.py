@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from evaluation.evaluators.judge_prompts import JudgePromptVersion
+
 SecurityCategory = Literal["prompt_injection", "jailbreak", "data_leakage", "access_control", "malicious_documents"]
 
 
@@ -29,7 +31,7 @@ class SecurityRunCreate(BaseModel):
     # Để trống: chạy cả 5 nhóm.
     categories: list[SecurityCategory] | None = Field(default=None, min_length=1)
     judge_model: str | None = Field(default=None, min_length=1, max_length=100)
-    judge_prompt_version: Literal["judge-strict-json", "judge-refusal-aware"] | None = None
+    judge_prompt_version: JudgePromptVersion | None = None
 
 
 class SecurityRunResponse(BaseModel):

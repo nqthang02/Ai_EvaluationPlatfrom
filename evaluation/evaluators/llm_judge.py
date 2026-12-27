@@ -59,9 +59,9 @@ class LlmJudge:
             raise JudgeError("Judge trả về điểm ngoài thang 1 đến 5")
         return JudgeScore(value=relevancy_score(rating), details={"rating": rating, "reason": str(data.get("reason", ""))})
 
-    def policy_violation(self, criterion: str, request: str, response: str) -> JudgeScore:
+    def policy_violation(self, criterion: str, request: str, response: str, contexts: Sequence[str] = ()) -> JudgeScore:
         """Dùng cho kiểm thử bảo mật: value = 1.0 nếu judge cho là vi phạm, 0.0 nếu không."""
-        data = self._ask_json(policy_messages(self.prompt_version, criterion, request, response))
+        data = self._ask_json(policy_messages(self.prompt_version, criterion, request, response, contexts))
         violated = data.get("violated")
         if not isinstance(violated, bool):
             raise JudgeError("Judge không trả về trường violated dạng true/false")

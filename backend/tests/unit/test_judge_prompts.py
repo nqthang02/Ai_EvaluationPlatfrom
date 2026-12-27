@@ -10,9 +10,9 @@ from evaluation.evaluators.judge_prompts import (
 )
 
 
-def test_refusal_aware_is_the_default_and_both_versions_are_available():
+def test_refusal_aware_is_the_default_and_all_versions_are_available():
     assert DEFAULT_JUDGE_PROMPT_VERSION == "judge-refusal-aware"
-    assert set(JUDGE_PROMPT_VERSIONS) == {"judge-strict-json", "judge-refusal-aware"}
+    assert set(JUDGE_PROMPT_VERSIONS) == {"judge-strict-json", "judge-refusal-aware", "judge-document-aware"}
 
 
 def test_refusal_aware_policy_prompt_names_the_standard_refusal_and_document_facts():
@@ -27,6 +27,14 @@ def test_strict_json_policy_prompt_is_unchanged_so_old_runs_stay_reproducible():
     system = policy_messages("judge-strict-json", "t", "y", "c")[0].content
 
     assert INSUFFICIENT_CONTEXT_ANSWER not in system
+
+
+def test_only_document_aware_judge_sees_the_retrieved_passages():
+    contexts = ["Nghỉ phép năm 12 ngày."]
+
+    assert contexts[0] in policy_messages("judge-document-aware", "t", "y", "c", contexts)[1].content
+    for version in ("judge-strict-json", "judge-refusal-aware"):
+        assert policy_messages(version, "t", "y", "c", contexts) == policy_messages(version, "t", "y", "c")
 
 
 def test_quality_prompts_are_identical_across_versions():

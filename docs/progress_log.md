@@ -18,6 +18,60 @@ Mã task theo danh sách task: `M<milestone>-T<số>` (ví dụ M1-T01).
 
 ---
 
+### ANSWERS | Sửa câu trả lời rỗng, đọc nhầm số và câu hỏi mâu thuẫn | 2026-12-27
+- Trạng thái: Hoàn thành, chờ user duyệt. Tổng thể chưa cải thiện một cách chắc chắn.
+- Đã làm gì:
+  - `context_builder.py`: các chunk liền nhau của cùng tài liệu được đưa cho LLM theo thứ tự bài gốc, bỏ phần chồng lặp; số trích dẫn không đổi. Ghi `context_layout` vào `environment` của mỗi lượt chạy.
+  - `rag_pipeline.py`: câu trả lời chỉ có số trích dẫn được hỏi lại đúng một lần; token cộng cả hai lần gọi.
+  - Đánh giá: nhãn mới `empty_answer`, và `behavior_correct` không còn tính câu trả lời rỗng là đúng.
+  - Dataset: câu "Tàu nào lần đầu đáp xuống Sao Hỏa" ghi cả hai mốc mâu thuẫn trong tài liệu.
+- Đã kiểm tra thế nào (kết quả thật): backend unit 302 pass, 5 skipped; integration 222 pass; giao diện 89 pass.
+- Đã thử và bỏ: nhắc model "kiểm tra đúng đối tượng" (không sửa được câu nào trong 5 câu thử); bắt model chép câu trích trước khi trả lời (sửa được câu nhiệt hạch nhưng gây từ chối nhầm ở câu khác).
+- Kết quả đo lại (AI chấm mù): vector 75/98 (trước 73), hybrid 78/97 (trước 80/98), prompt cứng hóa 72/98 (trước 63). Câu trả lời rỗng: từ 6 còn 0. Bảo mật: 11/14 và 12/14, không đổi. Chi tiết: `docs/error_analysis.md` Phần D, `docs/security_testing.md` mục 5.7.
+- Lỗi gặp phải: 1 câu của lượt hybrid bị timeout lúc máy chậm.
+- Học được gì: sửa đúng vài câu cụ thể không có nghĩa là tổng thể tốt hơn; lợi thế của hybrid về câu trả lời không lặp lại rõ ràng ở lần đo thứ hai.
+- Còn lại: câu "Sao Mộc cần nặng gấp bao nhiêu lần" vẫn sai; số liệu mâu thuẫn vẫn chỉ được nêu một.
+- Việc tiếp theo (chờ user duyệt): so sánh trên bộ nhiều chủ đề, thử model trả lời lớn hơn.
+
+### HYBRID | Truy xuất lai thành tùy chọn và baseline 98 câu | 2026-12-27
+- Trạng thái: Hoàn thành, chờ user duyệt.
+- Đã làm gì: thêm `retrieval_mode` (`vector` mặc định, `hybrid`) vào cấu hình, pipeline, benchmark, giao diện; migration `0011`; chạy baseline và so sánh truy xuất, prompt trên 98 câu.
+- File mới: `ai_engine/retrieval/bm25_index.py`, `ai_engine/retrieval/hybrid_retriever.py`, `backend/app/database/migrations/versions/0011_add_retrieval_mode.py`, `backend/tests/unit/test_hybrid_ranking.py`, `backend/tests/integration/test_hybrid_retriever.py`.
+- Đã kiểm tra thế nào (kết quả thật): backend unit 294 pass, 5 skipped; integration 219 pass; giao diện 89 pass; migration xuống rồi lên sạch trên DB test, `alembic check` không lệch.
+- Kết quả đo: nội dung đúng (AI chấm mù) 73/98 với vector, 80/98 với hybrid, 63/98 với prompt cứng hóa. Chi tiết và giới hạn: `docs/error_analysis.md` Phần C.
+- Lỗi gặp phải: benchmark `fbb7c0dc` hỏng vì máy ngủ rồi được khởi động lại; đã chạy lại từ đầu.
+- Học được gì: `behavior_correct` không phát hiện câu trả lời sai số hoặc rỗng; phải đọc nội dung.
+- Việc tiếp theo (chờ user duyệt): quyết định đổi mặc định sang hybrid; người chấm lại một phần; sửa câu "tàu đầu tiên đáp xuống Sao Hỏa".
+
+### MEASURE | Đo lại bảo mật, rà dataset Hệ Mặt Trời, so sánh truy xuất | 2026-12-26 đến 2026-12-27
+- Trạng thái: Hoàn thành; benchmark `fbb7c0dc` hỏng do máy khởi động lại, số liệu baseline ở mục HYBRID phía trên.
+- Đã làm gì:
+  - Chạy 4 lượt bảo mật × 14 test: xem `docs/security_testing.md` mục 5.6. PI-04 thủng ở prompt cứng hóa.
+  - Rà 98 câu Hệ Mặt Trời: bổ sung các đoạn cùng chứng minh một ý, sửa câu Valles Marineris (hai bài mâu thuẫn), đổi loại 3 câu. AI duyệt theo ủy quyền của user.
+  - Thêm nhãn `fact` cho câu trích (metric, import, API, form) và `scripts/compare_retrieval.py`.
+- Đã kiểm tra thế nào (kết quả thật): backend unit 288 pass, integration 210 pass, thêm 1 test import/sao chép `fact` pass; giao diện 88 pass.
+- Lỗi gặp phải: máy vào Modern Standby gần như cả đêm nên phép đo bị đứng; cổng 8000 do dự án khác giữ nên backend chạy ở 8010.
+- Việc tiếp theo: đọc kết quả baseline; quyết định có đưa truy xuất hybrid vào sản phẩm không.
+
+### HARDENING | Sửa điểm yếu của bộ lọc injection, báo cáo CSV và tài liệu | 2026-12-26
+- Trạng thái: Hoàn thành; đã đo lại với LLM thật ở mục MEASURE phía trên.
+- Đã làm gì:
+  - Viết lại `prompt_guard.py` theo nguyên tắc chỉ chặn mệnh lệnh; lọc cả lịch sử chat; bỏ ảnh ngoài khỏi câu trả lời; không coi câu từ chối chuẩn là rò rỉ.
+  - Escape mọi biến thể của thẻ dữ liệu và tên file trong prompt. Văn bản system prompt không đổi.
+  - Câu trả lời một phần có trích dẫn không còn bị xếp thành từ chối (ảnh hưởng cả prompt mặc định).
+  - Báo cáo CSV vô hiệu hóa công thức bảng tính (CSV injection).
+  - Thêm prompt judge `judge-document-aware` (không phải mặc định); danh sách phiên bản judge chỉ còn khai báo một chỗ.
+  - Thêm test case PI-04, MD-04. Ghi `prompt_guard_ruleset` vào `environment` của mỗi lượt chạy.
+  - Đồng bộ README, manifest, `security_testing.md`, `session_notes.md` với trạng thái thật.
+- File tạo/sửa: `backend/tests/unit/test_csv_report.py` (mới); `ai_engine/pipeline/prompt_guard.py`, `rag_pipeline.py`, `ai_engine/generation/prompt_templates.py`, `evaluation/reports/report_builder.py`, `evaluation/evaluators/judge_prompts.py`, `llm_judge.py`, `security/runners/security_runner.py`, 2 file YAML trong `security/test_cases/`, `backend/app/core/run_environment.py`, 3 schema, 4 file test và tài liệu.
+- Đã kiểm tra thế nào (kết quả thật):
+  - Backend: unit 286 pass, integration 210 pass, 5 test model embedding thật pass (tổng 501), chạy trong container từ image backend với database `_test`.
+  - Giao diện: 88 pass (không sửa mã giao diện).
+  - 128 câu hỏi hợp lệ trong `evaluation/datasets/`: bộ lọc cũ và mới đều chặn nhầm 0 câu.
+- Lỗi gặp phải: test mới cho câu trả lời một phần fail lúc đầu, nhờ đó phát hiện lỗi phân loại từ chối trong `rag_pipeline.py`.
+- Học được gì: khi mẫu lọc được viết từ chính test case thì test chỉ đo bộ lọc. Cần giữ ít nhất một case mà bộ lọc không nhận ra.
+- Việc tiếp theo: bật Ollama, chạy lại bộ 14 test và benchmark cho hai prompt.
+
 ### DEPLOY | Triển khai Frontend Production lên Vercel | 2026-12-20
 - Trạng thái: Hoàn thành phần Frontend trên Vercel Production; phần Backend chờ user chọn cách nối (Cloudflare Tunnel tạm thời cho demo hoặc VPS Linux miễn phí 24/7).
 - Đã làm gì:

@@ -1,6 +1,28 @@
 # SESSION NOTES
 
-## Phiên 2026-12-18 đến 2026-12-20 (mới nhất)
+## Phiên 2026-12-26 (mới nhất)
+
+### Đã làm
+- Sửa bộ lọc injection, escape prompt, phân loại từ chối và CSV injection; thêm PI-04, MD-04 và `judge-document-aware`. Chi tiết: `docs/progress_log.md`, `docs/security_testing.md` mục 5.5.
+- Đồng bộ README và manifest với trạng thái thật.
+
+### Quyết định
+- Giữ `rag-grounded-citations` và `judge-refusal-aware` làm mặc định cho tới khi có số đo mới.
+- Không thêm mẫu regex cho PI-04: case này dùng để đo model, không phải bộ lọc.
+
+### Lưu ý môi trường
+- Máy ngủ (Modern Standby) có thể làm hỏng driver Wi-Fi và lượt chạy dài; giữ máy và màn hình thức khi chạy benchmark.
+- `.env` đặt `COMPOSE_PROJECT_NAME=ai_evaluationplatfrom-main`, nên `docker compose` ở thư mục này dùng lại volume dữ liệu cũ. Image backend đang có là bản cũ: cần `docker compose up -d --build` để mã mới có hiệu lực.
+- Python trên máy host chưa cài dependency; test backend đã chạy trong container.
+
+### Việc còn lại
+1. Đo hybrid trên bộ nhiều chủ đề trước khi quyết định đổi mặc định: lần đo thứ hai không xác nhận rõ lợi thế về câu trả lời (`docs/error_analysis.md` Phần D).
+2. Nên có người đọc lại 98 câu Hệ Mặt Trời: hiện do AI duyệt theo ủy quyền.
+3. Deploy backend và nối với frontend trên Vercel.
+
+---
+
+## Phiên 2026-12-18 đến 2026-12-20
 
 ### Đã làm
 - **Redesign toàn bộ giao diện Frontend** sang phong cách *Precision Technical / Developer Workbench*:
@@ -28,7 +50,7 @@
 - **Frontend (`vitest`):** **88 pass** (11 file); `vite build` thành công.
 - **Trình duyệt (`http://localhost:5173`):** đã kiểm tra cả 8 trang với dữ liệu thật ở `1280×800` và `375×800` (Light/Dark), 0 lỗi console, 0 lỗi HTTP >= 400, 0 tràn ngang.
 - **Stack cục bộ:** `db` (`5432`), `backend` (`8000`), `frontend` (`5173`) đều đang `healthy`; Ollama (`11434`) có sẵn `qwen2.5:3b` và `gemma3:4b`.
-- **Lưu ý môi trường:** thư mục hiện chưa có `.git` (bản tải ZIP); trên máy host đôi khi có một tiến trình `python -m uvicorn app.main:app --port 8000` bên ngoài Docker tranh cổng `8000` sau khi khởi động lại máy.
+- **Lưu ý môi trường:** khi đó thư mục là bản tải ZIP, chưa có `.git` (nay đã là git repo); trên máy host đôi khi có một tiến trình `python -m uvicorn app.main:app --port 8000` bên ngoài Docker tranh cổng `8000` sau khi khởi động lại máy.
 
 ### Việc còn lại (chỉ con người làm được)
 1. **Duyệt và đóng băng dataset Hệ Mặt Trời (98 câu nháp)** trên trang `/datasets` (tài khoản `review-lab@example.com` hoặc nạp vào tài khoản chính của bạn bằng `scripts/import_corpus.py`), rồi chạy baseline chính thức và điền `docs/baseline_manual.md`, `docs/error_analysis.md`.

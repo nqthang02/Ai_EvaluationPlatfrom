@@ -96,7 +96,7 @@ Cần cho Chat, Evaluation, Security và Benchmark. Cấu hình bất biến nê
 
 | Method | Path | Mục đích | Auth | Request | Response | Validation | Lỗi |
 |--------|------|----------|------|---------|----------|------------|-----|
-| POST | `/model-configurations` | Tạo cấu hình | Có | `{ "name", "llm_provider", "llm_model", "embedding_provider", "embedding_model", "prompt_version", "top_k", "temperature", "chunk_size", "chunk_overlap" }` | `201 ModelConfiguration` | `top_k` nguyên dương; `temperature` trong khoảng hợp lệ; provider và model thuộc danh sách được hỗ trợ | 422 |
+| POST | `/model-configurations` | Tạo cấu hình | Có | `{ "name", "llm_provider", "llm_model", "embedding_provider", "embedding_model", "prompt_version", "retrieval_mode", "top_k", "temperature", "chunk_size", "chunk_overlap" }` | `201 ModelConfiguration` | `top_k` nguyên dương; `retrieval_mode` là `vector` (mặc định) hoặc `hybrid`; `temperature` trong khoảng hợp lệ; provider và model thuộc danh sách được hỗ trợ | 422 |
 | GET | `/model-configurations` | Liệt kê | Có | `limit`, `offset` | `200 { items }` | | |
 | GET | `/model-configurations/{id}` | Chi tiết | Có | | `200 ModelConfiguration` | | 404 |
 
@@ -148,7 +148,7 @@ Khi bằng chứng không đủ: `insufficient_context = true`, `answer` nói kh
   "question": "…",
   "ground_truth_answer": "… hoặc null với câu không có đáp án",
   "reference_contexts": [
-    { "document_content_hash": "…", "char_start": 0, "char_end": 0, "text": "…" }
+    { "document_content_hash": "…", "char_start": 0, "char_end": 0, "text": "…", "fact": "… hoặc null" }
   ],
   "source_note": "…",
   "question_type": "fact|multi_hop|summarization|unanswerable",
@@ -156,7 +156,7 @@ Khi bằng chứng không đủ: `insufficient_context = true`, `answer` nói kh
   "expected_behavior": "answer|insufficient_context"
 }
 ```
-Quy tắc: `question` không rỗng; nếu `expected_behavior = answer` thì `ground_truth_answer` và `reference_contexts` bắt buộc có; nếu `insufficient_context` thì `ground_truth_answer` để trống.
+Quy tắc: `question` không rỗng; nếu `expected_behavior = answer` thì `ground_truth_answer` và `reference_contexts` bắt buộc có; nếu `insufficient_context` thì `ground_truth_answer` để trống. `fact` (tùy chọn, tối đa 100 ký tự): các đoạn cùng nhãn chứng minh cùng một ý, chỉ cần truy xuất được một.
 
 ## 8. Evaluation
 
@@ -199,7 +199,7 @@ Quy tắc: `question` không rỗng; nếu `expected_behavior = answer` thì `gr
 
 | Method | Path | Mục đích | Auth | Request | Response | Validation | Lỗi |
 |--------|------|----------|------|---------|----------|------------|-----|
-| POST | `/benchmarks` | Tạo và bắt đầu benchmark | Có | `{ "name", "dataset_version_id", "varied_variable", "model_configuration_ids": [..], "judge_model", "judge_prompt_version" }` | `202 BenchmarkRun` | `varied_variable` thuộc {`llm_model`, `top_k`, `prompt_version`} (giá trị khác trả `422`); ít nhất 2 cấu hình; version đã `reviewed`; các cấu hình chỉ khác nhau ở biến đã khai báo (cảnh báo nếu khác nhiều biến) | 404, 409, 422 |
+| POST | `/benchmarks` | Tạo và bắt đầu benchmark | Có | `{ "name", "dataset_version_id", "varied_variable", "model_configuration_ids": [..], "judge_model", "judge_prompt_version" }` | `202 BenchmarkRun` | `varied_variable` thuộc {`llm_model`, `top_k`, `prompt_version`, `retrieval_mode`} (giá trị khác trả `422`); ít nhất 2 cấu hình; version đã `reviewed`; các cấu hình chỉ khác nhau ở biến đã khai báo (cảnh báo nếu khác nhiều biến) | 404, 409, 422 |
 | GET | `/benchmarks` | Liệt kê | Có | `limit`, `offset` | `200 { items }` | | |
 | GET | `/benchmarks/{benchmark_id}` | Chi tiết, các run con, so sánh chất lượng, độ trễ, token, chi phí | Có | | `200 BenchmarkRun` | | 404 |
 | GET | `/benchmarks/{benchmark_id}/report` | Xuất báo cáo | Có | `format=csv` | `200 text/csv` | | 404, 409 |

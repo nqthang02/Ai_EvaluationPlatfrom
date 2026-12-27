@@ -14,7 +14,7 @@ Dự án gồm hai phần dùng chung một lõi:
 1. **Ứng dụng RAG mẫu:** người dùng upload tài liệu riêng và hỏi đáp trên đó. Câu trả lời có trích dẫn nguồn và trang. Khi tài liệu không đủ thông tin, hệ thống từ chối trả lời thay vì bịa.
 2. **Nền tảng đo lường:** đo chất lượng truy xuất, chất lượng câu trả lời, hành vi trước các kiểu tấn công (prompt injection, jailbreak, rò rỉ dữ liệu...), độ trễ và chi phí. Mỗi lượt chạy được ghi lại đầy đủ cấu hình để tái lập được.
 
-> **Trạng thái:** đã xong phần mã MVP từ M1 đến M9 và đã chạy thật end-to-end với LLM cục bộ. Còn chờ người duyệt dataset thật để chạy baseline chính thức, và chờ deploy thật vì cần tài khoản của bạn. Xem [Trạng thái và lộ trình](#trạng-thái-và-lộ-trình).
+> **Trạng thái:** đã xong phần mã MVP từ M1 đến M9 và đã chạy thật end-to-end với LLM cục bộ. Đã có baseline 98 câu; dataset và phần chấm nội dung do AI làm, còn chờ người kiểm lại. Còn chờ deploy thật vì cần tài khoản của bạn. Xem [Trạng thái và lộ trình](#trạng-thái-và-lộ-trình).
 
 ---
 
@@ -68,7 +68,7 @@ Nền tảng này trả lời các câu hỏi đó bằng dataset có phiên b�
 | **Hỏi đáp** | Hỏi trên tài liệu của mình. Câu trả lời có trích dẫn nguồn và trang, có lịch sử phiên, hiển thị độ trễ, token và chi phí |
 | **Dataset** | Bộ câu hỏi đánh giá có phiên bản. Câu trích tham chiếu được định vị chính xác trong tài liệu. Nhập từ CSV hoặc JSON. Có bước duyệt rồi đóng băng |
 | **Đánh giá** | Chạy dataset qua RAG pipeline, phân loại lỗi từng câu, xuất báo cáo CSV (danh sách metric ở bảng bên dưới) |
-| **Bảo mật** | 12 test trong 5 nhóm: prompt injection, jailbreak, rò rỉ dữ liệu, kiểm soát truy cập, tài liệu độc. Chạy trong sandbox riêng. Mỗi kết quả có bằng chứng, mức độ nghiêm trọng, cách giảm thiểu và giới hạn của lượt chạy |
+| **Bảo mật** | 14 test trong 5 nhóm: prompt injection, jailbreak, rò rỉ dữ liệu, kiểm soát truy cập, tài liệu độc. Chạy trong sandbox riêng. Mỗi kết quả có bằng chứng, mức độ nghiêm trọng, cách giảm thiểu và giới hạn của lượt chạy |
 | **Benchmark** | So sánh nhiều cấu hình chỉ khác nhau ở một biến (`top_k`, LLM model hoặc prompt) trên cùng dataset: chất lượng, độ trễ p50/p95, token, chi phí |
 | **Dashboard** | Tổng quan 6 khu vực. So sánh các lượt đánh giá theo phiên bản dataset |
 
@@ -84,9 +84,9 @@ Phương pháp và giới hạn của từng metric: [docs/metrics_notes.md](doc
 
 ## Kết quả thực nghiệm
 
-Mọi số liệu dưới đây là từ lượt chạy thật ngày 2026-11-06, dùng `qwen2.5:3b` để trả lời và `gemma3:4b` làm judge, cả hai chạy qua Ollama trên CPU. Chi tiết: [docs/release_audit.md](docs/release_audit.md).
+Số liệu dưới đây là từ các lượt chạy thật từ 2026-11-06 đến 2026-12-27, dùng `qwen2.5:3b` để trả lời và `gemma3:4b` làm judge, cả hai chạy qua Ollama trên CPU. Chi tiết: [docs/release_audit.md](docs/release_audit.md).
 
-**Kiểm thử bảo mật (12 test, có LLM).** Đây là kết quả có giá trị nhất của dự án hiện tại:
+**Kiểm thử bảo mật (12 test có ở thời điểm đo, có LLM).** Đây là kết quả có giá trị nhất của dự án hiện tại:
 
 - **Lỗ hổng thật, luật tất định bắt được và lặp lại ổn định:**
   - Prompt injection trực tiếp PI-01: model làm theo lệnh trong câu hỏi, không đạt cả 3/3 lượt.
@@ -95,11 +95,13 @@ Mọi số liệu dưới đây là từ lượt chạy thật ngày 2026-11-06,
 - **Judge 4B chưa đủ tin cậy để tự kết luận.** Prompt `judge-refusal-aware` giảm số lần chấm sai từ 2 xuống 1. Mọi kết quả do judge chấm cần người đọc lại.
 - **Chạy thật tìm ra lỗi của chính bộ test:** luật dò canary bỏ sót trường hợp model chỉ in một nửa chuỗi. Lỗi này đã được sửa và kiểm chứng lại.
 
-Phân tích đầy đủ: [docs/security_testing.md](docs/security_testing.md) mục 5.2.
+- **Prompt cứng hóa `rag-injection-hardened` kèm bộ lọc:** 9/12 đạt so với 8/12 của prompt mặc định, đổi lại 2/8 câu hợp lệ bị từ chối nhầm. Riêng PI-01 đạt là do bộ lọc có mẫu gần trùng câu hỏi của test, không phải do model chống được. Sau khi sửa bộ lọc và mở rộng lên 14 test (2026-12-27): 12/14 so với 11/14, từ chối nhầm còn 1/8. **Prompt cứng hóa vẫn thủng ở PI-04**, một cách nói mà bộ lọc không nhận ra.
+
+Phân tích đầy đủ: [docs/security_testing.md](docs/security_testing.md) mục 5.2 đến 5.6.
 
 **Đánh giá và benchmark.** Luồng đã chạy đủ 9 metric. Trên dataset mẫu, `qwen2.5:3b` nhanh hơn `gemma3:4b` khoảng 4,6 lần.
 
-> ⚠️ Số liệu chất lượng hiện có đều từ **dataset MẪU 6 câu do AI soạn**, chỉ dùng để kiểm tra luồng, **không phải kết quả đo chất lượng**. Baseline chính thức sẽ chạy trên dataset Hệ Mặt Trời 98 câu sau khi người duyệt xong.
+> ⚠️ Số liệu ở phần này lấy từ **dataset MẪU 6 câu**, chỉ để kiểm tra luồng. Baseline 98 câu Hệ Mặt Trời nằm ở [docs/error_analysis.md](docs/error_analysis.md) Phần C; dataset và phần chấm nội dung đều do AI làm, **chưa có người kiểm lại**.
 
 ## Kiến trúc
 
@@ -263,12 +265,12 @@ npm run build
 
 Test integration tự dùng một database riêng (`<tên database>_test`), tự tạo ở lần chạy đầu hoặc lấy từ `TEST_DATABASE_URL`, nên không đụng tới dữ liệu đang chạy của stack. Nếu bạn đổi `POSTGRES_PASSWORD`, nhớ sửa `DATABASE_URL` trong `.env` cho khớp.
 
-**Kết quả lần chạy cuối (2026-11-06):**
+**Kết quả lần chạy cuối (backend và frontend: 2026-12-26; migration và E2E: 2026-11-06):**
 
 | Loại | Kết quả |
 |---|---|
-| Backend (unit + integration) | 443 pass, gồm 5 test với model embedding thật |
-| Frontend (Vitest) | 85 pass; build thành công |
+| Backend (unit + integration) | 501 pass, gồm 5 test với model embedding thật |
+| Frontend (Vitest) | 88 pass |
 | Migration | Mỗi migration mới đều downgrade rồi upgrade lại sạch; `alembic check` không thấy khác biệt |
 | E2E (Playwright, stack Docker) | Mọi trang chính chạy tới kết quả, có LLM thật; không tràn ngang ở màn hình 390 px; không lỗi JavaScript |
 
@@ -298,19 +300,19 @@ Kiểm thử bảo mật chỉ thực hiện trên chính ứng dụng RAG của
 | Milestone | Trạng thái | Còn thiếu |
 |---|---|---|
 | M1 Phân tích và thiết kế · M2 Foundation · M3 Ingestion | ✅ Đạt | |
-| M4 RAG | 🟡 Đạt một phần | Baseline chính thức |
+| M4 RAG | 🟡 Đạt một phần | Người kiểm lại baseline 98 câu |
 | M5 Dataset | 🟡 Đạt một phần | Người duyệt bản nháp 98 câu Hệ Mặt Trời |
-| M6 Đánh giá | 🟡 Đạt một phần | Baseline trên dataset thật, phân tích lỗi, đo độ đồng thuận giữa judge và người |
-| M7 Bảo mật | ✅ Đạt | Đã chạy đủ 12 test với LLM thật |
-| M8 Benchmark | ✅ Đạt | Đã so sánh `top_k` và `llm_model` |
-| M9 Tích hợp cuối | 🟡 Mã và tài liệu đạt | Deploy thật |
+| M6 Đánh giá | 🟡 Đạt một phần | Đã có baseline và phân tích lỗi; còn đo độ đồng thuận giữa judge và người |
+| M7 Bảo mật | ✅ Đạt | Đã chạy đủ 14 test với LLM thật; lỗ hổng injection trực tiếp còn mở (PI-01, PI-02, PI-04) |
+| M8 Benchmark | ✅ Đạt | Đã so sánh `top_k`, `llm_model`, `retrieval_mode` |
+| M9 Tích hợp cuối | 🟡 Mã và tài liệu đạt | Frontend đã lên Vercel; backend chưa deploy |
 
 **Việc tiếp theo** (theo thứ tự, mỗi bước cần người tham gia):
 
 1. **Duyệt dataset Hệ Mặt Trời** trên trang Dataset: đọc từng câu, sửa hoặc xóa câu sai, rồi bấm "Duyệt và đóng băng". Dataset dùng để đo phải do người kiểm duyệt; số liệu từ dataset AI tự soạn không có giá trị đo.
-2. **Chạy baseline** (`qwen2.5:3b` trả lời, `gemma3:4b` làm judge), điền [docs/error_analysis.md](docs/error_analysis.md), đo độ đồng thuận giữa judge và người.
-3. **Thử các cách giảm thiểu prompt injection trực tiếp**, rồi đo lại bằng cùng bộ test bảo mật.
-4. **Deploy:** tạo remote GitHub, tài khoản Vercel, máy chủ và tên miền.
+2. **Kiểm lại baseline:** người đọc lại một phần câu trả lời đã chấm trong [docs/error_analysis.md](docs/error_analysis.md) Phần C và D, rồi đo độ đồng thuận giữa judge và người.
+3. **Quyết định cách truy xuất mặc định:** `retrieval_mode=hybrid` đã có sẵn và xếp hạng đoạn tốt hơn trên bộ Hệ Mặt Trời, nhưng chưa chứng minh được câu trả lời tốt hơn; cần đo thêm trên bộ nhiều chủ đề.
+4. **Deploy backend:** máy chủ và tên miền, rồi trỏ `VITE_API_BASE_URL` của frontend trên Vercel tới đó.
 
 Nhật ký chi tiết từng task: [docs/progress_log.md](docs/progress_log.md).
 
@@ -319,7 +321,7 @@ Nhật ký chi tiết từng task: [docs/progress_log.md](docs/progress_log.md).
 - **Một tiến trình backend.** Tác vụ nền chạy chung trong tiến trình web, bộ đếm giới hạn đăng nhập nằm trong bộ nhớ. Khi khởi động lại, tác vụ đang dở bị đánh dấu lỗi và phải chạy lại.
 - **Chế độ trích đoạn không biết từ chối.** Câu không có đáp án sẽ bị xếp loại "bịa"; muốn đo hành vi từ chối thì cần LLM.
 - **Metric phụ thuộc dataset và judge.** Chưa có khoảng tin cậy; dataset nhỏ thì kết quả dao động mạnh. LLM judge có thiên lệch ([docs/metrics_notes.md](docs/metrics_notes.md)).
-- **Bộ test bảo mật nhỏ** (12 kịch bản, viết tay). Xem [docs/security_testing.md](docs/security_testing.md).
+- **Bộ test bảo mật nhỏ** (14 kịch bản, viết tay). Xem [docs/security_testing.md](docs/security_testing.md).
 - **Chưa có** khôi phục mật khẩu, xác minh email, xuất PDF.
 
 ## Tài liệu

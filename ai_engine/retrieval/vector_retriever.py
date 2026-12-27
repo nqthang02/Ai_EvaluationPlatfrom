@@ -42,6 +42,13 @@ def _vector_literal(vector: Sequence[float]) -> str:
 def retrieve(session: Session, query_vector: Sequence[float], scope: RetrievalScope, *, top_k: int) -> list[RetrievedChunk]:
     if top_k < 1:
         raise ValueError("top_k phải ít nhất là 1")
+    return ranked_by_similarity(session, query_vector, scope, limit=top_k)
+
+
+def ranked_by_similarity(
+    session: Session, query_vector: Sequence[float], scope: RetrievalScope, *, limit: int | None
+) -> list[RetrievedChunk]:
+    """Các chunk trong phạm vi quyền, gần câu hỏi nhất trước. `limit=None` lấy toàn bộ (dùng cho truy xuất lai)."""
     where, params = build_scope_filter(scope)
     statement = text(
         f"""
@@ -51,12 +58,12 @@ def retrieve(session: Session, query_vector: Sequence[float], scope: RetrievalSc
         JOIN documents AS d ON d.id = c.document_id AND d.user_id = c.user_id
         WHERE {where}
         ORDER BY c.embedding <=> CAST(:query_vector AS vector), c.id
-        LIMIT :top_k
+        LIMIT CAST(:max_rows AS integer)
         """
     )
     if "document_ids" in params:
         statement = statement.bindparams(bindparam("document_ids", type_=ARRAY(UUID(as_uuid=True))))
-    rows = session.execute(statement, {**params, "query_vector": _vector_literal(query_vector), "top_k": top_k}).all()
+    rows = session.execute(statement, {**params, "query_vector": _vector_literal(query_vector), "max_rows": limit}).all()
     return [
         RetrievedChunk(
             rank=rank,

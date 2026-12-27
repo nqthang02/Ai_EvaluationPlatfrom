@@ -1,5 +1,5 @@
 from ai_engine.generation.prompt_templates import available_prompt_versions
-from ai_engine.pipeline.rag_config import EXTRACTIVE_MODEL, EXTRACTIVE_PROVIDER, RAGConfig
+from ai_engine.pipeline.rag_config import EXTRACTIVE_MODEL, EXTRACTIVE_PROVIDER, RETRIEVAL_MODES, RAGConfig
 from app.core.config import settings
 from app.core.exceptions import AppError
 from app.core.rag_defaults import RagDefaults
@@ -29,6 +29,7 @@ class ModelConfigService:
             embedding_provider=self._defaults.embedding_provider,
             embedding_model=self._defaults.embedding_model,
             prompt_versions=available_prompt_versions(),
+            retrieval_modes=list(RETRIEVAL_MODES),
         )
 
     def create(self, user: User, payload: ModelConfigurationCreate) -> ModelConfiguration:
@@ -56,6 +57,7 @@ class ModelConfigService:
             embedding_provider=embedding_provider,
             embedding_model=embedding_model,
             prompt_version=prompt_version,
+            retrieval_mode=payload.retrieval_mode or self._defaults.retrieval_mode,
             top_k=payload.top_k or self._defaults.top_k,
             temperature=self._defaults.temperature if payload.temperature is None else payload.temperature,
             chunk_size=chunk_size,
@@ -102,6 +104,7 @@ class ModelConfigService:
             prompt_version=config.prompt_version,
             llm_provider=config.llm_provider,
             llm_model=config.llm_model,
+            retrieval_mode=config.retrieval_mode,
         )
 
     @staticmethod

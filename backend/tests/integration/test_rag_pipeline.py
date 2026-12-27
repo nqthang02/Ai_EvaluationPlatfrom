@@ -8,6 +8,7 @@ from ai_engine.generation.base_llm_client import LlmError, LlmMessage
 from ai_engine.generation.cost_estimator import ModelPrice, PriceTable
 from ai_engine.generation.prompt_templates import INSUFFICIENT_CONTEXT_ANSWER
 from ai_engine.ingestion.ingestion_pipeline import ingest
+from ai_engine.pipeline import rag_pipeline
 from ai_engine.pipeline.rag_config import EXTRACTIVE_MODEL, EXTRACTIVE_PROVIDER, RAGConfig
 from ai_engine.pipeline.rag_pipeline import EXTRACTIVE_INTRO, RagPipeline
 from app.models import Document, User
@@ -216,3 +217,27 @@ def test_config_validation():
         RAGConfig(top_k=0, temperature=0, prompt_version="rag-grounded-citations", llm_provider="x", llm_model="y")
     with pytest.raises(ValueError):
         RAGConfig(top_k=1, temperature=3, prompt_version="rag-grounded-citations", llm_provider="x", llm_model="y")
+
+
+def test_retrieval_mode_selects_the_retriever(db_session, monkeypatch):
+    user = _user(db_session)
+    _document(db_session, user, "Hồ sơ nộp trong 30 ngày.")
+    hybrid_queries = []
+    original = rag_pipeline.retrieve_hybrid
+
+    def spy(session, query, *args, **kwargs):
+        hybrid_queries.append(query)
+        return original(session, query, *args, **kwargs)
+
+    monkeypatch.setattr(rag_pipeline, "retrieve_hybrid", spy)
+    pipeline, _ = _pipeline()
+
+    pipeline.run(db_session, question="Hạn nộp hồ sơ?", user_id=user.id, config=EXTRACTIVE_CONFIG)
+    assert hybrid_queries == []
+
+    result = pipeline.run(
+        db_session, question="Hạn nộp hồ sơ?", user_id=user.id, config=replace(EXTRACTIVE_CONFIG, retrieval_mode="hybrid")
+    )
+    assert hybrid_queries == ["Hạn nộp hồ sơ?"] and result.contexts
+    with pytest.raises(ValueError):
+        replace(EXTRACTIVE_CONFIG, retrieval_mode="khong-co")

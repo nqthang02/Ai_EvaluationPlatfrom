@@ -88,6 +88,32 @@ describe("BenchmarksPage", () => {
     );
   });
 
+  it("so sánh được cách truy xuất và giữ cách truy xuất của cấu hình gốc khi đổi biến khác", async () => {
+    configApi.listConfigurations.mockResolvedValue({ items: [{ ...BASE_CONFIG, retrieval_mode: "hybrid" }] });
+    configApi.createConfiguration.mockImplementation(async (body) => ({ id: `${body.retrieval_mode}-${body.top_k}` }));
+    api.createBenchmark.mockResolvedValue({ ...BENCHMARK, id: "b3", status: "pending" });
+    render(<BenchmarksPage />);
+
+    await userEvent.type(screen.getByLabelText("Tên benchmark"), "K");
+    await userEvent.selectOptions(await screen.findByLabelText("Phiên bản dataset (đã duyệt)"), "v1");
+    await userEvent.selectOptions(screen.getByLabelText("Cấu hình gốc"), "base");
+    await userEvent.type(screen.getByLabelText("Các giá trị"), "3, 8");
+    await userEvent.click(screen.getByRole("button", { name: "Chạy benchmark" }));
+    await waitFor(() =>
+      expect(api.createBenchmark).toHaveBeenCalledWith(expect.objectContaining({ modelConfigurationIds: ["hybrid-3", "hybrid-8"] })),
+    );
+
+    await userEvent.selectOptions(screen.getByLabelText("Biến thay đổi"), "retrieval_mode");
+    await userEvent.clear(screen.getByLabelText("Các giá trị"));
+    await userEvent.type(screen.getByLabelText("Các giá trị"), "vector, hybrid");
+    await userEvent.click(screen.getByRole("button", { name: "Chạy benchmark" }));
+    await waitFor(() =>
+      expect(api.createBenchmark).toHaveBeenLastCalledWith(
+        expect.objectContaining({ variedVariable: "retrieval_mode", modelConfigurationIds: ["vector-5", "hybrid-5"] }),
+      ),
+    );
+  });
+
   it("cần ít nhất hai giá trị", async () => {
     render(<BenchmarksPage />);
     await userEvent.type(screen.getByLabelText("Tên benchmark"), "K");

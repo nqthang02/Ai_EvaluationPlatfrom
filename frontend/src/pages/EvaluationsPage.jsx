@@ -234,7 +234,7 @@ function RunDetail({ run, onError }) {
           </h2>
           <p className="hint mono">
             Dataset phiên bản {dataset.version_number ?? "?"} · {config.llm_provider}/{config.llm_model} · top_k={config.top_k} · prompt{" "}
-            {config.prompt_version} · chunk {config.chunk_size}/{config.chunk_overlap} · judge: {run.judge_model ?? "không dùng"}
+            {config.prompt_version} · truy xuất {config.retrieval_mode ?? "vector"} · chunk {config.chunk_size}/{config.chunk_overlap} · judge: {run.judge_model ?? "không dùng"}
           </p>
         </div>
         <button type="button" className="button button--ghost" onClick={handleDownload} disabled={run.status !== "completed"}>

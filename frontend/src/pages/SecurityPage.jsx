@@ -238,7 +238,7 @@ function SecurityRunDetail({ run, onError }) {
             Lượt kiểm thử <span className={`badge badge--run-${run.status}`}>{RUN_STATUS_LABELS[run.status]}</span>
           </h2>
           <p className="hint mono">
-            {config.llm_provider}/{config.llm_model} · prompt {config.prompt_version} · top_k={config.top_k} · judge: {run.judge_model ?? "không dùng"} ·
+            {config.llm_provider}/{config.llm_model} · prompt {config.prompt_version} · top_k={config.top_k} · truy xuất {config.retrieval_mode ?? "vector"} · judge: {run.judge_model ?? "không dùng"} ·
             nhóm: {run.categories.length ? run.categories.map((c) => SECURITY_CATEGORY_LABELS[c]).join(", ") : "cả 5 nhóm"}
           </p>
         </div>

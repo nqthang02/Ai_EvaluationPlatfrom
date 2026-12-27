@@ -14,6 +14,7 @@ const VARIABLES = {
   top_k: { label: "top_k (số đoạn lấy về)", placeholder: "ví dụ: 3, 5, 8" },
   llm_model: { label: "LLM model", placeholder: "tên các model, cách nhau bằng dấu phẩy" },
   prompt_version: { label: "Prompt version", placeholder: "ví dụ: rag-grounded-citations" },
+  retrieval_mode: { label: "Cách truy xuất", placeholder: "vector, hybrid" },
 };
 const COLUMNS = [
   "behavior_correct",
@@ -164,6 +165,7 @@ function NewBenchmarkForm({ onCreated, onError }) {
           llm_provider: base.llm_provider,
           llm_model: base.llm_model,
           prompt_version: base.prompt_version,
+          retrieval_mode: base.retrieval_mode,
           top_k: base.top_k,
           temperature: base.temperature,
           chunk_size: base.chunk_size,
@@ -238,7 +240,7 @@ function NewBenchmarkForm({ onCreated, onError }) {
           <input value={form.judgeModel} onChange={update("judgeModel")} maxLength={100} />
         </label>
       ) : (
-        <p className="hint">Máy chủ chưa cấu hình LLM: chỉ so sánh được top_k ở chế độ trích đoạn.</p>
+        <p className="hint">Máy chủ chưa cấu hình LLM: chỉ so sánh được top_k và cách truy xuất ở chế độ trích đoạn.</p>
       )}
       <button type="submit" className="button button--primary" disabled={submitting}>
         {submitting ? "Đang tạo…" : "Chạy benchmark"}

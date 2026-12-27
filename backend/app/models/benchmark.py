@@ -17,7 +17,7 @@ class BenchmarkRun(Base):
     __tablename__ = "benchmark_runs"
     __table_args__ = (
         CheckConstraint("status IN ('pending', 'running', 'completed', 'failed')", name="ck_benchmark_runs_status"),
-        CheckConstraint("varied_variable IN ('llm_model', 'top_k', 'prompt_version')", name="ck_benchmark_runs_varied_variable"),
+        CheckConstraint("varied_variable IN ('llm_model', 'top_k', 'prompt_version', 'retrieval_mode')", name="ck_benchmark_runs_varied_variable"),
         Index("ix_benchmark_runs_user_id_created_at", "user_id", "created_at"),
     )
 

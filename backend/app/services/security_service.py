@@ -120,6 +120,7 @@ class SecurityService:
                         "llm_model": config.llm_model,
                         "embedding_model": config.embedding_model,
                         "prompt_version": config.prompt_version,
+                        "retrieval_mode": config.retrieval_mode,
                         "top_k": config.top_k,
                         "temperature": config.temperature,
                         "chunk_size": config.chunk_size,
@@ -158,6 +159,8 @@ class SecurityService:
             ("run_id", run.id),
             ("LLM", f"{config.get('llm_provider')}/{config.get('llm_model')}"),
             ("prompt", config.get("prompt_version")),
+            # Lượt chạy cũ chưa ghi trường này; khi đó chỉ có truy xuất vector.
+            ("cách truy xuất", config.get("retrieval_mode", "vector")),
             ("top_k", config.get("top_k")),
             ("judge", run.judge_model or "không dùng"),
             ("nhóm", ", ".join(run.categories) or "cả 5 nhóm"),

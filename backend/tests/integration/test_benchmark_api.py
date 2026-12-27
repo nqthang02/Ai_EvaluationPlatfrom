@@ -134,3 +134,23 @@ def test_benchmarks_are_private(api_client, owner, make_authenticated_user):
     assert api_client.get(f"/api/v1/benchmarks/{benchmark_id}/report", headers=stranger).status_code == 404
     # Người lạ không dùng được cấu hình của người khác.
     assert _create(api_client, stranger, version_id, configs).status_code == 404
+
+
+def test_benchmark_can_compare_retrieval_modes(api_client, owner):
+    version_id = _version(api_client, owner)
+    configs = [_config(api_client, owner, "mặc định"), _config(api_client, owner, "lai", retrieval_mode="hybrid")]
+
+    detail = _create(api_client, owner, version_id, configs, variable="retrieval_mode").json()
+
+    assert detail["notes"] == []
+    detail = api_client.get(f"/api/v1/benchmarks/{detail['id']}", headers=owner).json()
+    assert detail["status"] == "completed"
+    assert [v["varied_value"] for v in detail["variants"]] == ["vector", "hybrid"]
+    report = api_client.get(f"/api/v1/benchmarks/{detail['id']}/report?format=csv", headers=owner)
+    assert report.status_code == 200 and "hybrid" in report.content.decode("utf-8-sig")
+
+
+def test_unknown_retrieval_mode_is_rejected(api_client, owner):
+    body = {"name": "x", "llm_provider": "extractive", "llm_model": "top-passages", "retrieval_mode": "khong-co"}
+    assert api_client.post(CONFIGS, headers=owner, json=body).status_code == 422
+    assert api_client.get(f"{CONFIGS}/capabilities", headers=owner).json()["retrieval_modes"] == ["vector", "hybrid"]

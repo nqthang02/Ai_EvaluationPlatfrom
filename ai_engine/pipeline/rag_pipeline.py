@@ -33,8 +33,9 @@ from ai_engine.pipeline.prompt_guard import (
     sanitize_history,
     strip_external_images,
 )
-from ai_engine.pipeline.rag_config import RAGConfig
+from ai_engine.pipeline.rag_config import HYBRID_RETRIEVAL, RAGConfig
 from ai_engine.pipeline.rag_result import Citation, RagResult
+from ai_engine.retrieval.hybrid_retriever import retrieve_hybrid
 from ai_engine.retrieval.metadata_filters import RetrievalScope
 from ai_engine.retrieval.vector_retriever import RetrievedChunk, retrieve
 
@@ -83,7 +84,11 @@ class RagPipeline:
 
         retrieval_query = _contextualize_query(effective_question, prior_messages)
         query_vector = self._embedder.embed_query(retrieval_query)
-        chunks = retrieve(session, query_vector, RetrievalScope(user_id, document_ids), top_k=config.top_k)
+        scope = RetrievalScope(user_id, document_ids)
+        if config.retrieval_mode == HYBRID_RETRIEVAL:
+            chunks = retrieve_hybrid(session, retrieval_query, query_vector, scope, top_k=config.top_k)
+        else:
+            chunks = retrieve(session, query_vector, scope, top_k=config.top_k)
 
         if not chunks:
             return self._result(INSUFFICIENT_CONTEXT_ANSWER, True, [], [], "none", config, started, None, None)

@@ -177,7 +177,7 @@ function DashboardRow({ run }) {
     <tr>
       <td className="cell-mono">{formatDateTime(run.created_at)}</td>
       <td className="cell-wrap cell-mono">
-        {config.llm_model} · top_k={config.top_k} · {config.prompt_version}
+        {config.llm_model} · top_k={config.top_k} · {config.retrieval_mode ?? "vector"} · {config.prompt_version}
       </td>
       {COLUMNS.map((name) => {
         const metric = byName[name];

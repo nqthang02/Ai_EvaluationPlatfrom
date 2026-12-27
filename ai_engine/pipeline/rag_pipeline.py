@@ -19,14 +19,14 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from ai_engine.embeddings.base_embedder import Embedder
-from ai_engine.generation.base_llm_client import LlmClient, LlmMessage
+from ai_engine.generation.base_llm_client import LlmClient, LlmMessage, LlmResult
 from ai_engine.generation.cost_estimator import PriceTable
 from ai_engine.generation.prompt_templates import (
     HARDENED_PROMPT_VERSION,
     INSUFFICIENT_CONTEXT_ANSWER,
     build_answer_messages,
 )
-from ai_engine.pipeline.context_builder import build_context_blocks, extract_citations
+from ai_engine.pipeline.context_builder import build_context_blocks, extract_citations, has_statement
 from ai_engine.pipeline.prompt_guard import (
     inspect_user_question,
     leaks_system_prompt,
@@ -41,6 +41,7 @@ from ai_engine.retrieval.vector_retriever import RetrievedChunk, retrieve
 
 EXTRACTIVE_INTRO = "Hệ thống chưa cấu hình LLM nên chỉ hiển thị các đoạn tài liệu liên quan nhất:"
 _SNIPPET_WORDS = 60
+_ASK_FOR_STATEMENT = "Câu trả lời trên chỉ có số trích dẫn. Hãy trả lời câu hỏi bằng một câu đầy đủ, kèm số đoạn làm nguồn."
 
 
 class RagPipeline:
@@ -100,7 +101,7 @@ class RagPipeline:
             config.prompt_version, effective_question, build_context_blocks(chunks), history=prior_messages
         )
         llm = self._llm_for(config)
-        generated = llm.generate(messages, temperature=config.temperature, max_tokens=config.max_answer_tokens)
+        generated = _generate_statement(llm, messages, config)
         answer = generated.text
         if use_guard:
             answer = strip_external_images(answer)
@@ -133,6 +134,25 @@ class RagPipeline:
             completion_tokens=completion_tokens,
             estimated_cost=cost,
         )
+
+
+def _generate_statement(llm: LlmClient, messages: list[LlmMessage], config: RAGConfig) -> LlmResult:
+    """Gọi LLM; nếu câu trả lời chỉ có số trích dẫn thì hỏi lại đúng một lần. Token được cộng cả hai lần gọi."""
+    first = llm.generate(messages, temperature=config.temperature, max_tokens=config.max_answer_tokens)
+    if has_statement(first.text):
+        return first
+    follow_up = [*messages, LlmMessage("assistant", first.text), LlmMessage("user", _ASK_FOR_STATEMENT)]
+    second = llm.generate(follow_up, temperature=config.temperature, max_tokens=config.max_answer_tokens)
+    return LlmResult(
+        text=second.text,
+        prompt_tokens=_sum_tokens(first.prompt_tokens, second.prompt_tokens),
+        completion_tokens=_sum_tokens(first.completion_tokens, second.completion_tokens),
+    )
+
+
+def _sum_tokens(first: int | None, second: int | None) -> int | None:
+    # Provider không báo token ở một lần gọi thì tổng là không biết, không phải phần còn lại.
+    return None if first is None or second is None else first + second
 
 
 _REFUSAL = INSUFFICIENT_CONTEXT_ANSWER.rstrip(".").lower()

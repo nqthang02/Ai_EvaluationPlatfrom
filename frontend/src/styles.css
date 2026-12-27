@@ -2189,6 +2189,7 @@ tr:last-child td {
 }
 
 .result-item--false_refusal,
+.result-item--empty_answer,
 .result-item--retrieval_miss,
 .result-item--unsupported_claims,
 .security-result--inconclusive {

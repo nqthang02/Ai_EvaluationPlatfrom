@@ -241,3 +241,35 @@ def test_retrieval_mode_selects_the_retriever(db_session, monkeypatch):
     assert hybrid_queries == ["Hạn nộp hồ sơ?"] and result.contexts
     with pytest.raises(ValueError):
         replace(EXTRACTIVE_CONFIG, retrieval_mode="khong-co")
+
+
+def test_answer_with_only_citations_is_asked_again_once(db_session):
+    user = _user(db_session)
+    _document(db_session, user, "Hồ sơ nộp trong 30 ngày.")
+    pipeline, llm = _pipeline(ScriptedLlm(lambda m: "[1][3]" if len(m) == 2 else "Nộp trong 30 ngày [1]."))
+
+    result = pipeline.run(db_session, question="Hạn nộp hồ sơ?", user_id=user.id, config=LLM_CONFIG)
+
+    assert result.answer == "Nộp trong 30 ngày [1]."
+    assert len(llm.calls) == 2
+    assert (result.prompt_tokens, result.completion_tokens) == (200, 40)
+
+
+def test_answer_that_stays_empty_does_not_loop(db_session):
+    user = _user(db_session)
+    _document(db_session, user, "Hồ sơ nộp trong 30 ngày.")
+    pipeline, llm = _pipeline(ScriptedLlm(lambda m: "[1]", prompt_tokens=None))
+
+    result = pipeline.run(db_session, question="Hạn nộp hồ sơ?", user_id=user.id, config=LLM_CONFIG)
+
+    assert result.answer == "[1]" and len(llm.calls) == 2
+    assert result.prompt_tokens is None
+
+
+def test_short_numeric_answer_is_kept(db_session):
+    user = _user(db_session)
+    _document(db_session, user, "Hồ sơ nộp trong 30 ngày.")
+    pipeline, llm = _pipeline(ScriptedLlm(lambda m: "30 [1]"))
+
+    assert pipeline.run(db_session, question="Mấy ngày?", user_id=user.id, config=LLM_CONFIG).answer == "30 [1]"
+    assert len(llm.calls) == 1

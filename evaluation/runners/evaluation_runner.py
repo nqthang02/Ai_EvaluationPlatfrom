@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 
 from ai_engine.embeddings.base_embedder import EmbeddingError
 from ai_engine.generation.base_llm_client import LlmError
+from ai_engine.pipeline.context_builder import has_statement
 from ai_engine.pipeline.rag_result import RagResult
 from evaluation.evaluators.llm_judge import JudgeError, LlmJudge
 from evaluation.metrics.generation.context_precision import context_precision
@@ -105,7 +106,7 @@ class EvaluationRunner:
     @staticmethod
     def _behavior_metric(case: CaseInput, result: RagResult) -> MetricValue:
         expected_refusal = case.expected_behavior == "insufficient_context"
-        correct = expected_refusal == result.insufficient_context
+        correct = expected_refusal == result.insufficient_context and has_statement(result.answer)
         return MetricValue(
             "behavior_correct",
             1.0 if correct else 0.0,
@@ -171,8 +172,10 @@ class EvaluationRunner:
 
 
 def categorize(case: CaseInput, result: RagResult, metrics: Sequence[MetricValue]) -> str:
-    """Nhãn lỗi chính của câu (dùng cho phân tích lỗi). Thứ tự ưu tiên: hành vi sai trước, rồi truy xuất, rồi độ trung thực."""
+    """Nhãn lỗi chính của câu (dùng cho phân tích lỗi). Thứ tự ưu tiên: câu trả lời rỗng, hành vi sai, rồi truy xuất, rồi độ trung thực."""
     by_name = {m.name: m for m in metrics}
+    if not has_statement(result.answer):
+        return "empty_answer"
     if case.expected_behavior == "insufficient_context":
         return "ok" if result.insufficient_context else "hallucination"
     if result.insufficient_context:

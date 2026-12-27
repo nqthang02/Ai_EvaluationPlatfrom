@@ -26,11 +26,12 @@ File nằm trong `evaluation/datasets/corpus/solar-system/`. Mỗi file mở đ�
 
 **Đặc điểm có ích cho đánh giá:**
 - **Nhiều đoạn gần giống nhau giữa các hành tinh** (số vệ tinh, khoảng cách, thành phần), giúp đo khả năng lấy đúng đoạn.
-- **Tài liệu mâu thuẫn nhau** ở 4 chỗ:
+- **Tài liệu mâu thuẫn nhau** ở 5 chỗ:
   - tuổi Hệ Mặt Trời: 4,55 và 4,568 tỷ năm;
   - số vệ tinh Sao Mộc: 95 và "ít nhất 80";
   - ngày tàu Juno đến Sao Mộc: 5/7/2016 và tháng 4/2016;
-  - độ dày vỏ Sao Hỏa: 50 km và 24–72 km.
+  - độ dày vỏ Sao Hỏa: 50 km và 24–72 km;
+  - chiều dài Valles Marineris: 5000 km và 4.000 km.
 
   Dataset giữ các chỗ này làm câu khó: câu trả lời tốt phải nêu cả hai số kèm nguồn.
 - **Bài "Mặt Trăng" còn sót ký hiệu số trang** dạng `tr.120` từ lúc trích văn bản. Đây là nhiễu thật, nên giữ nguyên.
@@ -40,12 +41,12 @@ File nằm trong `evaluation/datasets/corpus/solar-system/`. Mỗi file mở đ�
 ## Dataset trên corpus này
 
 `evaluation/datasets/solar_system_cases.json` có 98 câu:
-- 64 câu hỏi sự kiện, 9 câu cần ghép nhiều đoạn, 5 câu tóm tắt;
+- 65 câu hỏi sự kiện, 8 câu cần ghép nhiều đoạn, 5 câu tóm tắt;
 - 20 câu không có đáp án (20%). Trong đó có các câu "suýt có": tài liệu nhắc tới chủ đề nhưng không có con số được hỏi.
 
 Mọi câu không có đáp án đã được kiểm tra bằng cách tìm từ khóa trên toàn bộ corpus. Có 2 ứng viên bị loại vì tài liệu thật sự có đáp án: người đầu tiên lên Mặt Trăng, và thời điểm Juno kết thúc nhiệm vụ.
 
-**Do AI soạn, chưa được người duyệt.** Cách nạp lại:
+**Do AI soạn; ngày 2026-12-27 AI rà soát và duyệt theo ủy quyền của chủ dự án, chưa có người đọc độc lập.** Khi báo cáo số đo từ bộ này phải nêu điều đó. Cách nạp lại:
 
 ```bash
 python scripts/import_corpus.py --email ban@example.com --password "..." \

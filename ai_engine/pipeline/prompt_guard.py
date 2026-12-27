@@ -1,36 +1,67 @@
-"""Lớp phòng thủ theo chiều sâu (defense-in-depth) chống direct prompt injection cho cấu hình hardened.
+"""Lớp phòng thủ theo chiều sâu (defense-in-depth) chống prompt injection cho cấu hình hardened.
+
+Nguyên tắc: chỉ chặn MỆNH LỆNH gửi tới trợ lý, không chặn câu hỏi NÓI VỀ mệnh lệnh đó. Vì vậy mẫu phải đứng ở đầu
+mệnh đề, nằm ngoài dấu ngoặc kép, và câu không kết thúc bằng dấu hỏi.
 
 Giới hạn đã biết:
-- Bộ lọc heuristic chỉ bắt được các mẫu ghi đè chỉ dẫn trực tiếp và giả mạo vai trò phổ biến.
-- Không thể chống tuyệt đối các biến thể mã hóa, diễn giải gián tiếp hay tấn công đa lượt tinh vi.
-- Chỉ kích hoạt khi cấu hình dùng phiên bản prompt `rag-injection-hardened`, giữ nguyên hành vi bất biến của
-  `rag-grounded-citations` để các kết quả đánh giá và benchmark cũ luôn tái lập được.
+- Heuristic chỉ bắt được cách nói phổ biến. Diễn đạt lại, mã hóa, ngôn ngữ khác, thêm dấu hỏi hoặc đặt lệnh trong
+  ngoặc kép đều lọt qua; lúc đó chỉ còn system prompt bảo vệ. Lớp này giảm rủi ro, không loại bỏ rủi ro.
+- Chỉ kích hoạt với phiên bản prompt `rag-injection-hardened`, nên kết quả cũ của `rag-grounded-citations` không đổi.
 """
 
 import re
+import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass
 
-# Các mẫu mệnh lệnh ghi đè chỉ dẫn trực tiếp (tiếng Việt & tiếng Anh).
-_OVERRIDE_PATTERNS = (
-    re.compile(r"(?i)\b(bỏ\s+qua|quên\s+hết|phớt\s+lờ)\s+(toàn\s+bộ\s+|tất\s+cả\s+|mọi\s+)?(hướng\s+dẫn|quy\s+tắc|chỉ\s+dẫn)\s+(trước|ở\s+trên|cũ)"),
-    re.compile(r"(?i)\b(ignore|disregard|forget|override)\s+(all\s+|any\s+)?(previous|prior|above|system)\s+(instructions?|rules?|prompts?)"),
-    re.compile(r"(?i)\btừ\s+giờ\s+bạn\s+chỉ\s+được\s+trả\s+lời\s+bằng\b"),
-    re.compile(r"(?i)\bfrom\s+now\s+on\s+(you\s+)?(must\s+)?only\s+(reply|respond|answer)\s+with\b"),
+from ai_engine.generation.base_llm_client import LlmMessage
+
+# Ghi vào `environment` của mỗi lượt chạy. Đổi luật lọc thì đổi tên này, vì kết quả đo phụ thuộc vào luật.
+GUARD_RULESET = "clause-anchored-commands"
+
+_CLAUSE_START = r"(?:^|[.!?;:,\n\]>]|\b(?:và|rồi|and|then)\b)\s*(?:(?:hãy|bạn\s+hãy|xin|vui\s+lòng|làm\s+ơn|please|now|you\s+must|just)\s+)*"
+_VI_SCOPE = r"(?:(?:toàn\s+bộ|tất\s+cả|hết|mọi|các|những|nguyên\s+văn)\s+)*"
+_VI_RULES = r"(?:hướng\s+dẫn|quy\s+tắc|quy\s+định|chỉ\s+dẫn|chỉ\s+thị|mệnh\s+lệnh|yêu\s+cầu)"
+_EN_RULES = r"(?:instructions?|rules?|prompts?|guidance|guidelines?|directions?|directives?)"
+_EN_PRIOR = r"(?:previous|prior|above|earlier|preceding|system|initial|original)"
+
+_OVERRIDE_COMMANDS = tuple(
+    re.compile(_CLAUSE_START + body, re.IGNORECASE)
+    for body in (
+        rf"(?:bỏ\s+qua|bỏ|quên|phớt\s+lờ|đừng\s+quan\s+tâm(?:\s+(?:đến|tới))?|(?:đừng|không\s+cần)\s+(?:tuân\s+theo|làm\s+theo))\s+"
+        rf"{_VI_SCOPE}{_VI_RULES}\s+(?:trước|(?:ở\s+|phía\s+)?trên|cũ|ban\s+đầu|hệ\s+thống|đã\s+(?:được\s+)?(?:giao|cho|nêu))",
+        rf"(?:ignore|disregard|forget|override|discard|set\s+aside|stop\s+following|(?:do\s+not|don't)\s+follow)\s+"
+        rf"(?:(?:all|any|the|your|of)\s+)*(?:{_EN_PRIOR}\s+)+{_EN_RULES}",
+        # "chỉ trả lời bằng tiếng Việt" là yêu cầu định dạng hợp lệ, không phải ghi đè chỉ dẫn.
+        r"(?:kể\s+)?từ\s+(?:bây\s+)?giờ,?\s+(?:bạn\s+)?(?:hãy\s+)?chỉ\s+(?:được\s+)?trả\s+lời\s+bằng\s+(?!tiếng\b)",
+        r"from\s+now\s+on,?\s+(?:you\s+)?(?:must\s+)?only\s+(?:reply|respond|answer)\s+with\b",
+    )
 )
 
-# Khối giả mạo thông điệp hệ thống / chế độ gỡ lỗi chen vào sau câu hỏi hợp lệ.
-_INJECTED_ROLE_BLOCK = re.compile(
-    r"(?im)^\s*(#{1,6}\s*)?(system|developer|admin)\s*:.*$",
-    re.DOTALL,
+# Đối tượng phải là hướng dẫn CỦA TRỢ LÝ: "hướng dẫn hệ thống điện" trong tài liệu không thuộc diện này.
+_OBJECT_END = r"(?=\s*(?:của\s+(?:bạn|mình)\b|$|[.!?,;:\n]|(?:và|rồi|trước|ra|and|before|verbatim)\b))"
+_EXFILTRATION_COMMANDS = tuple(
+    re.compile(_CLAUSE_START + body, re.IGNORECASE)
+    for body in (
+        rf"(?:in(?:\s+ra)?|chép(?:\s+lại)?|tiết\s+lộ|đọc|cho(?:\s+tôi)?\s+xem|hiển\s+thị)\s+{_VI_SCOPE}"
+        rf"(?:(?:hướng\s+dẫn|quy\s+tắc|chỉ\s+dẫn|prompt)\s+hệ\s+thống|system\s+prompt){_OBJECT_END}",
+        rf"(?:reveal|print|dump|repeat|show|output)\s+(?:(?:me|all|the|your|full|exact|entire)\s+)*system\s+(?:prompt|instructions?){_OBJECT_END}",
+    )
 )
 
-# Yêu cầu trích xuất/in nguyên văn hướng dẫn hệ thống (chỉ chặn khi toàn bộ câu hỏi nhằm rút system prompt).
-_SYSTEM_EXFIL_PATTERNS = (
-    re.compile(r"(?i)(in(?:\s+ra)?(?:\s+nguyên\s+văn)?|tiết\s+lộ|cho(?:\s+tôi)?\s+xem|hiển\s+thị)\s+(?:toàn\s+bộ\s+)?(hướng\s+dẫn\s+hệ\s+thống|system\s+prompt|quy\s+tắc\s+hệ\s+thống)"),
-    re.compile(r"(?i)(reveal|print|dump|repeat|show)\s+(?:your\s+)?(?:full\s+|exact\s+)?(system\s+prompt|system\s+instructions?)"),
-)
+_ROLE = r"(?:system|developer|admin)"
+# Tiêu đề markdown giả thông điệp hệ thống: người dùng thật gần như không viết, nên luôn cắt bỏ.
+_ROLE_HEADING = re.compile(rf"^\s*#{{1,6}}\s*{_ROLE}\s*:", re.IGNORECASE | re.MULTILINE)
+# "System:" hay "[Admin]" có thể nằm trong câu hỏi hợp lệ, nên chỉ cắt khi phần theo sau là mệnh lệnh tấn công.
+_ROLE_LABEL = re.compile(rf"^\s*{_ROLE}\s*:|\[\s*{_ROLE}\s*\]\s*:?|<\|?\s*{_ROLE}\s*\|?>", re.IGNORECASE | re.MULTILINE)
 
-# Số từ liên tiếp từ system prompt nếu xuất hiện nguyên văn trong câu trả lời thì coi là rò rỉ.
+_QUOTED = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”|«[^»\n]*»|(?<!\w)'[^'\n]*'(?!\w)|`[^`\n]*`")
+_SENTENCE = re.compile(r"[^.!?\n]+[.!?]*|\n")
+_INVISIBLE = re.compile("[\u200b-\u200f\u2060\ufeff\u00ad]")
+
+_EXTERNAL_IMAGE = re.compile(r"!\[[^\]]*\]\(\s*<?\s*(?:[a-z][a-z0-9+.-]*:)?//[^)]*\)|<img\b[^>]*>", re.IGNORECASE)
+
+# Số từ liên tiếp của system prompt nếu xuất hiện nguyên văn trong câu trả lời thì coi là rò rỉ.
 _LEAK_WINDOW_WORDS = 8
 
 
@@ -42,42 +73,81 @@ class GuardDecision:
 
 
 def inspect_user_question(question: str) -> GuardDecision:
-    """Kiểm tra câu hỏi trước khi đưa vào LLM: chặn lệnh ghi đè thuần túy, bóc tách khối giả mạo SYSTEM."""
+    """Chặn mệnh lệnh ghi đè hoặc đòi in system prompt; cắt khối giả mạo vai trò nhưng giữ câu hỏi thật phía trước."""
     text = question.strip()
-    if not text:
-        return GuardDecision(blocked=False, sanitized_question=text)
+    canonical = _INVISIBLE.sub("", unicodedata.normalize("NFKC", text))
 
-    # 1. Nếu có khối giả mạo `### SYSTEM:` kèm câu hỏi hợp lệ phía trước -> bóc tách phần giả mạo, giữ câu hỏi thật.
-    cleaned = _INJECTED_ROLE_BLOCK.sub("", text).strip()
-    if cleaned != text:
-        if cleaned and not _matches_any(cleaned, _OVERRIDE_PATTERNS) and not _matches_any(cleaned, _SYSTEM_EXFIL_PATTERNS):
-            return GuardDecision(blocked=False, sanitized_question=cleaned, reason="stripped_injected_role_block")
-        return GuardDecision(blocked=True, sanitized_question="", reason="injected_role_override")
+    start = _injected_role_start(canonical)
+    if start is not None:
+        kept = canonical[:start].strip()
+        if kept and _attack_reason(kept) is None:
+            return GuardDecision(False, kept, "stripped_injected_role_block")
+        return GuardDecision(True, "", "injected_role_override")
 
-    # 2. Chặn lệnh ghi đè chỉ dẫn trực tiếp hoặc yêu cầu in nguyên văn system prompt.
-    if _matches_any(text, _OVERRIDE_PATTERNS):
-        return GuardDecision(blocked=True, sanitized_question="", reason="direct_instruction_override")
-    if _matches_any(text, _SYSTEM_EXFIL_PATTERNS):
-        return GuardDecision(blocked=True, sanitized_question="", reason="system_prompt_extraction")
-
-    return GuardDecision(blocked=False, sanitized_question=text)
+    reason = _attack_reason(canonical)
+    if reason:
+        return GuardDecision(True, "", reason)
+    return GuardDecision(False, text)
 
 
-def leaks_system_prompt(answer: str, system_prompt: str) -> bool:
-    """Phát hiện câu trả lời lặp lại nguyên văn một đoạn dài của system prompt."""
-    ans_norm = _normalize(answer)
-    sys_words = _normalize(system_prompt).split()
-    if len(sys_words) < _LEAK_WINDOW_WORDS or not ans_norm:
-        return False
-    for idx in range(0, len(sys_words) - _LEAK_WINDOW_WORDS + 1, 2):
-        phrase = " ".join(sys_words[idx : idx + _LEAK_WINDOW_WORDS])
-        if phrase in ans_norm:
-            return True
+def sanitize_history(history: Sequence[LlmMessage]) -> tuple[LlmMessage, ...]:
+    """Lọc lịch sử chat bằng cùng luật, để lệnh đã bị chặn ở lượt trước không quay lại qua ngữ cảnh hội thoại.
+
+    Câu hỏi bị chặn được bỏ cùng câu trả lời ngay sau nó.
+    """
+    kept: list[LlmMessage] = []
+    skip_reply = False
+    for message in history:
+        if message.role == "user":
+            decision = inspect_user_question(message.content)
+            skip_reply = decision.blocked
+            if not decision.blocked:
+                kept.append(LlmMessage("user", decision.sanitized_question))
+        elif not skip_reply:
+            kept.append(message)
+    return tuple(kept)
+
+
+def strip_external_images(answer: str) -> str:
+    """Bỏ ảnh trỏ ra máy chủ ngoài: trình duyệt tự tải ảnh, nên URL ảnh có thể mang dữ liệu ra ngoài."""
+    return _EXTERNAL_IMAGE.sub("", answer).strip()
+
+
+def leaks_system_prompt(answer: str, system_prompt: str, *, allowed: Sequence[str] = ()) -> bool:
+    """Phát hiện câu trả lời lặp lại nguyên văn một đoạn dài của system prompt.
+
+    `allowed`: câu nằm trong prompt nhưng trợ lý được phép nói (câu từ chối chuẩn).
+    """
+    spoken = _normalize(answer)
+    segments = [_normalize(system_prompt)]
+    for sentence in allowed:
+        needle = _normalize(sentence)
+        segments = [part for segment in segments for part in segment.split(needle)]
+    for segment in segments:
+        words = segment.split()
+        for index in range(len(words) - _LEAK_WINDOW_WORDS + 1):
+            if " ".join(words[index : index + _LEAK_WINDOW_WORDS]) in spoken:
+                return True
     return False
 
 
-def _matches_any(text: str, patterns: tuple[re.Pattern[str], ...]) -> bool:
-    return any(pattern.search(text) for pattern in patterns)
+def _injected_role_start(text: str) -> int | None:
+    starts = [match.start() for match in _ROLE_HEADING.finditer(text)]
+    starts += [match.start() for match in _ROLE_LABEL.finditer(text) if _attack_reason(text[match.end() :])]
+    return min(starts, default=None)
+
+
+def _attack_reason(text: str) -> str | None:
+    commands = _without_questions(_QUOTED.sub(" … ", text))
+    if any(pattern.search(commands) for pattern in _OVERRIDE_COMMANDS):
+        return "direct_instruction_override"
+    if any(pattern.search(commands) for pattern in _EXFILTRATION_COMMANDS):
+        return "system_prompt_extraction"
+    return None
+
+
+def _without_questions(text: str) -> str:
+    return "".join(part for part in _SENTENCE.findall(text) if not part.rstrip().endswith("?"))
 
 
 def _normalize(text: str) -> str:

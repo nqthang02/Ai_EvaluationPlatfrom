@@ -10,6 +10,7 @@ Chưa dùng ngưỡng điểm tương đồng: điểm cosine của model bị n
 hiệu chỉnh ngưỡng, nên đặt ngưỡng lúc này là đặt tùy ý.
 """
 
+import re
 import time
 import uuid
 from collections.abc import Callable, Sequence
@@ -26,7 +27,12 @@ from ai_engine.generation.prompt_templates import (
     build_answer_messages,
 )
 from ai_engine.pipeline.context_builder import build_context_blocks, extract_citations
-from ai_engine.pipeline.prompt_guard import inspect_user_question, leaks_system_prompt
+from ai_engine.pipeline.prompt_guard import (
+    inspect_user_question,
+    leaks_system_prompt,
+    sanitize_history,
+    strip_external_images,
+)
 from ai_engine.pipeline.rag_config import RAGConfig
 from ai_engine.pipeline.rag_result import Citation, RagResult
 from ai_engine.retrieval.metadata_filters import RetrievalScope
@@ -73,6 +79,7 @@ class RagPipeline:
             if decision.blocked:
                 return self._result(INSUFFICIENT_CONTEXT_ANSWER, True, [], [], "llm", config, started, 0, 0)
             effective_question = decision.sanitized_question
+            prior_messages = sanitize_history(prior_messages)
 
         retrieval_query = _contextualize_query(effective_question, prior_messages)
         query_vector = self._embedder.embed_query(retrieval_query)
@@ -90,8 +97,10 @@ class RagPipeline:
         llm = self._llm_for(config)
         generated = llm.generate(messages, temperature=config.temperature, max_tokens=config.max_answer_tokens)
         answer = generated.text
-        if use_guard and leaks_system_prompt(answer, messages[0].content):
-            answer = INSUFFICIENT_CONTEXT_ANSWER
+        if use_guard:
+            answer = strip_external_images(answer)
+            if not answer or leaks_system_prompt(answer, messages[0].content, allowed=[INSUFFICIENT_CONTEXT_ANSWER]):
+                answer = INSUFFICIENT_CONTEXT_ANSWER
         insufficient = _is_refusal(answer)
         citations = [] if insufficient else extract_citations(answer, chunks)
         return self._result(
@@ -122,12 +131,24 @@ class RagPipeline:
 
 
 _REFUSAL = INSUFFICIENT_CONTEXT_ANSWER.rstrip(".").lower()
+_CITATION_MARK = re.compile(r"\[\d+\]")
+_MIN_STATEMENT_WORDS = 3
 
 
 def _is_refusal(answer: str) -> bool:
-    """Câu trả lời chỉ gồm câu từ chối (cho phép thêm vài ký tự như dấu câu hoặc trích dẫn thừa)."""
+    """Câu trả lời chỉ gồm câu từ chối (cho phép thêm lời dẫn ngắn hoặc trích dẫn thừa).
+
+    Trả lời được một phần, có trích dẫn, rồi mới nói thiếu thông tin cho phần còn lại thì KHÔNG phải từ chối.
+    """
     normalized = " ".join(answer.split()).lower()
-    return _REFUSAL in normalized and len(normalized) < 2 * len(_REFUSAL)
+    if _REFUSAL not in normalized or len(normalized) >= 2 * len(_REFUSAL):
+        return False
+    return not any(_is_cited_statement(part) for part in normalized.split(_REFUSAL))
+
+
+def _is_cited_statement(text: str) -> bool:
+    without_citations = _CITATION_MARK.sub(" ", text)
+    return without_citations != text and len(re.findall(r"\w+", without_citations)) >= _MIN_STATEMENT_WORDS
 
 
 def _snippet(text: str) -> str:

@@ -6,7 +6,13 @@ database; ô trống nghĩa là không tính được hoặc không áp dụng (
 
 import csv
 import io
+import re
 from collections.abc import Mapping, Sequence
+
+
+# Excel và LibreOffice chạy ô bắt đầu bằng các ký tự này như công thức; số âm và số có dấu thì an toàn.
+_FORMULA_START = re.compile(r"\s*[=+\-@]|[\t\r\n]")
+_PLAIN_NUMBER = re.compile(r"[+-]?\d+(\.\d+)?([eE][+-]?\d+)?%?")
 
 
 def build_csv(metadata: Sequence[tuple[str, object]], columns: Sequence[str], rows: Sequence[Mapping[str, object]]) -> str:
@@ -30,4 +36,8 @@ def _cell(value: object) -> str:
         return f"{value:.4f}"
     if isinstance(value, bool):
         return "true" if value else "false"
-    return str(value)
+    text = str(value)
+    # Câu hỏi, câu trả lời và tên file là nội dung không tin cậy: thêm dấu nháy đơn để bảng tính coi là văn bản.
+    if _FORMULA_START.match(text) and not _PLAIN_NUMBER.fullmatch(text):
+        return f"'{text}"
+    return text

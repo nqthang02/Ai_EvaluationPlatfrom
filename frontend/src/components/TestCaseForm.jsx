@@ -24,6 +24,7 @@ export default function TestCaseForm({ documents, initial, submitLabel, onSubmit
       ? initial.reference_contexts.map((ref) => ({
           document_id: documents.find((d) => d.filename === ref.filename)?.id ?? "",
           quote: ref.text,
+          fact: ref.fact ?? "",
         }))
       : [emptyReference(documents)],
   );
@@ -48,7 +49,9 @@ export default function TestCaseForm({ documents, initial, submitLabel, onSubmit
         difficulty,
         expected_behavior: unanswerable ? "insufficient_context" : "answer",
         source_note: sourceNote || null,
-        reference_contexts: unanswerable ? [] : references.filter((ref) => ref.document_id && ref.quote.trim()),
+        reference_contexts: unanswerable ? [] : references
+              .filter((ref) => ref.document_id && ref.quote.trim())
+              .map(({ document_id, quote, fact }) => ({ document_id, quote, ...(fact?.trim() ? { fact: fact.trim() } : {}) })),
       });
     } catch (caught) {
       setError(caught.message);
@@ -116,12 +119,25 @@ export default function TestCaseForm({ documents, initial, submitLabel, onSubmit
                   onChange={(e) => updateReference(index, "quote", e.target.value)}
                 />
                 {references.length > 1 && (
+                  <input
+                    type="text"
+                    aria-label={`Ý mà đoạn ${index + 1} chứng minh`}
+                    placeholder="Ý chứng minh (không bắt buộc)"
+                    maxLength={100}
+                    value={ref.fact ?? ""}
+                    onChange={(e) => updateReference(index, "fact", e.target.value)}
+                  />
+                )}
+                {references.length > 1 && (
                   <button type="button" className="button button--ghost button--small" onClick={() => setReferences((c) => c.filter((_, i) => i !== index))}>
                     Bỏ
                   </button>
                 )}
               </div>
             ))}
+            {references.length > 1 && (
+              <p className="hint">Nếu nhiều đoạn cùng chứng minh một ý, ghi cùng một nhãn: hệ thống chỉ cần tìm được một đoạn.</p>
+            )}
             <button type="button" className="button button--ghost button--small" onClick={() => setReferences((c) => [...c, emptyReference(documents)])}>
               Thêm đoạn
             </button>

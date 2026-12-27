@@ -245,7 +245,7 @@ class EvaluationRunService:
                     case.id,
                     case.question,
                     case.expected_behavior,
-                    [Span(r["document_content_hash"], r["char_start"], r["char_end"]) for r in case.reference_contexts],
+                    [Span(r["document_content_hash"], r["char_start"], r["char_end"], r.get("fact")) for r in case.reference_contexts],
                     ground_truth=case.ground_truth_answer,
                 )
                 for case in cases

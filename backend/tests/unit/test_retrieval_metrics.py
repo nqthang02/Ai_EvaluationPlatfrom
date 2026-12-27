@@ -93,3 +93,21 @@ def test_recall_and_ndcg_are_undefined_without_references():
 def test_k_must_be_positive(metric):
     with pytest.raises(ValueError):
         metric(_labels(Span("doc1", 100, 150)), 0)
+
+
+def test_references_sharing_a_fact_count_as_one_thing_to_find():
+    repeated = (Span("doc1", 0, 10, "29,5 ngày"), Span("doc1", 100, 110, "29,5 ngày"), Span("doc1", 200, 210))
+
+    labels = _labels(Span("doc1", 95, 120), Span("doc1", 0, 20), references=repeated)
+
+    assert labels.reference_count == 2
+    # Hai chunk đều liên quan nhưng cùng chứng minh một ý: Recall = 1/2; NDCG chỉ tính gain ở hạng 1.
+    assert labels.relevant == [True, True]
+    assert recall_at_k(labels, 2) == 0.5
+    assert ndcg_at_k(labels, 2) == pytest.approx(1 / (1 + 1 / math.log2(3)))
+
+
+def test_unlabelled_references_stay_separate_even_when_a_fact_is_named_like_an_index():
+    labels = _labels(Span("doc1", 0, 5), references=(Span("doc1", 0, 5), Span("doc1", 50, 60, "0")))
+
+    assert (labels.reference_count, recall_at_k(labels, 1)) == (2, 0.5)

@@ -50,7 +50,7 @@ class EvaluationTestCase(Base):
     """Một câu hỏi đánh giá.
 
     reference_contexts: danh sách đoạn chứa đáp án, mỗi phần tử
-    {document_content_hash, filename, char_start, char_end, text}. Vị trí tính trên văn bản đã làm sạch của tài liệu,
+    {document_content_hash, filename, char_start, char_end, text, fact?}. Các đoạn cùng `fact` chứng minh cùng một ý. Vị trí tính trên văn bản đã làm sạch của tài liệu,
     không phụ thuộc cách chia chunk, nên đổi chunk size vẫn chấm được.
     """
 

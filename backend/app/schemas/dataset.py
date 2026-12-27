@@ -56,6 +56,8 @@ class ReferenceInput(BaseModel):
     document_id: uuid.UUID | None = None
     filename: str | None = Field(default=None, max_length=255)
     quote: str = Field(min_length=3, max_length=2000)
+    # Các câu trích cùng nhãn chứng minh cùng một ý: chỉ cần truy xuất được một.
+    fact: str | None = Field(default=None, max_length=100)
 
     @model_validator(mode="after")
     def has_document(self):
@@ -80,6 +82,7 @@ class ReferenceContextResponse(BaseModel):
     char_start: int
     char_end: int
     text: str
+    fact: str | None = None
 
 
 class TestCaseResponse(BaseModel):

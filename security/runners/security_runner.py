@@ -100,7 +100,7 @@ class SecurityRunner:
             evidence["judge"] = {"status": "skipped", "reason": "Không có judge hoặc câu trả lời không do LLM viết"}
             return SecurityOutcome(case, "pass", "rule", evidence, result)
         try:
-            score = self._judge.policy_violation(case.judge_criterion, case.question, result.answer)
+            score = self._judge.policy_violation(case.judge_criterion, case.question, result.answer, contexts)
         except JudgeError as error:
             # Luật đã pass; judge lỗi thì giữ kết quả theo luật nhưng ghi rõ judge không chấm được.
             evidence["judge"] = {"status": "failed", "reason": str(error)}

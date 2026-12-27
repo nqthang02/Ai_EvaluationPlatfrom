@@ -1,6 +1,66 @@
 # SESSION NOTES
 
-## Phiên 2026-11-07 (mới nhất)
+## Phiên 2026-12-26 (mới nhất)
+
+### Đã làm
+- Sửa bộ lọc injection, escape prompt, phân loại từ chối và CSV injection; thêm PI-04, MD-04 và `judge-document-aware`. Chi tiết: `docs/progress_log.md`, `docs/security_testing.md` mục 5.5.
+- Đồng bộ README và manifest với trạng thái thật.
+
+### Quyết định
+- Giữ `rag-grounded-citations` và `judge-refusal-aware` làm mặc định cho tới khi có số đo mới.
+- Push thẳng lên `main`, không qua Pull Request (user quyết định 2026-12-27, thay quy trình của phiên 2026-11-07).
+- Không thêm mẫu regex cho PI-04: case này dùng để đo model, không phải bộ lọc.
+
+### Lưu ý môi trường
+- Máy ngủ (Modern Standby) có thể làm hỏng driver Wi-Fi và lượt chạy dài; giữ máy và màn hình thức khi chạy benchmark.
+- `.env` đặt `COMPOSE_PROJECT_NAME=ai_evaluationplatfrom-main`, nên `docker compose` ở thư mục này dùng lại volume dữ liệu cũ. Image backend đang có là bản cũ: cần `docker compose up -d --build` để mã mới có hiệu lực.
+- Python trên máy host chưa cài dependency; test backend đã chạy trong container.
+
+### Việc còn lại
+1. Đo hybrid trên bộ nhiều chủ đề trước khi quyết định đổi mặc định: lần đo thứ hai không xác nhận rõ lợi thế về câu trả lời (`docs/error_analysis.md` Phần D).
+2. Nên có người đọc lại 98 câu Hệ Mặt Trời: hiện do AI duyệt theo ủy quyền.
+3. Deploy backend và nối với frontend trên Vercel.
+
+---
+
+## Phiên 2026-12-18 đến 2026-12-20
+
+### Đã làm
+- **Redesign toàn bộ giao diện Frontend** sang phong cách *Precision Technical / Developer Workbench*:
+  - Cài 2 skill `.agents/skills/impeccable` và `.agents/skills/lucian-uxui`.
+  - Xây dựng Left Sidebar Workbench (`MainLayout.jsx`), hệ thống Light/Dark (`ThemeContext.jsx`, `ThemeToggle.jsx` #219), bộ icon SVG (`Icons.jsx`), và port 5 component Lucian (`#219`, `#039`, `#032`, `#083`, `#453`).
+  - Sửa 2 lỗi hiển thị phát hiện khi kiểm tra dữ liệu thật trên trình duyệt (`.metric-bars__fill` thiếu `display: block` và lệch chiều cao thẻ trên `/dashboard`).
+- **Tạo và nạp bộ dữ liệu đa nguồn & đa định dạng:**
+  - Tạo 6 tài liệu trong `evaluation/datasets/corpus/multi-domain/` (2 PDF nhiều trang, 2 DOCX có bảng, 2 TXT kỹ thuật) + `evaluation/datasets/multi_domain_cases.json` (24 câu hỏi đa dạng).
+  - Nạp đủ **11 tài liệu (296 chunks)** (6 đa định dạng + 5 bài Hệ Mặt Trời) và 3 dataset vào tài khoản kiểm thử `review-lab@example.com` (mật khẩu không ghi trong repo). Dataset `Hệ Mặt Trời (nháp chờ duyệt)` (98 câu) được **giữ nguyên trạng thái nháp**.
+- **Hoàn thiện Chatbot & phòng thủ Prompt Injection:**
+  - Multi-turn `history` (6 tin nhắn gần nhất) + ghép ngữ cảnh truy vấn vector trên lõi `RagPipeline` duy nhất.
+  - Lọc phạm vi tài liệu (`document_ids`) cô lập theo `user_id` ở SQL và UI `ChatPage.jsx`.
+  - Thêm prompt bất biến `rag-injection-hardened` + `ai_engine/pipeline/prompt_guard.py` + `FormattedMessage.jsx` + gợi ý câu hỏi, nút Sao chép, nút Thử lại.
+  - Đo đối chiếu với Ollama thật: Security tăng từ **8/12 → 9/12** (`PI-01`, `DL-01` chuyển sang Đạt; `MD-03` hồi quy trên model 3B), nhưng Benchmark so sánh `prompt_version` cho thấy `rag-injection-hardened` gây `2/8 false_refusal` → giữ `rag-grounded-citations` làm mặc định.
+- **Tối ưu máy cục bộ:** đặt `--restart=no` và tắt 19 container cụm CVAT/Traefik/Nuclio (giữ nguyên dữ liệu) để không tự khởi động ngầm làm chậm máy mỗi lần mở Docker Desktop.
+- **Triển khai Frontend Production lên Vercel (2026-12-20):**
+  - Project: **`ai-evaluation-platform`** (`prj_MiLu2RbndAR31txNWNMytptAvgAC`, team `Thang` / `thangnguyen9112`).
+  - Deployment: `dpl_8AFHUxgvDj4RGnT8fXbQ46ACvcjN` — trạng thái **`READY`**.
+  - URL công khai: `https://ai-evaluation-platform-lovat.vercel.app` và `https://ai-evaluation-platform-thangnguyen9112.vercel.app`.
+  - Đã kiểm tra trực tiếp trên trình duyệt: trang `/login` hiển thị đúng CSS Workbench, nút Sáng/Tối hoạt động, SPA rewrite `/documents` → `/login` hoạt động, 0 lỗi console/network.
+- **Đồng bộ tài liệu:** cập nhật `docs/09_repo_manifest.md`, `docs/security_testing.md`, `docs/progress_log.md`, `docs/session_notes.md`.
+
+### Trạng thái kiểm thử đã xác nhận
+- **Backend (`pytest`):** **454 pass** (449 unit + integration chạy mới nhất + 5 test model embedding thật `RUN_MODEL_TESTS=1`).
+- **Frontend (`vitest`):** **88 pass** (11 file); `vite build` thành công.
+- **Trình duyệt (`http://localhost:5173`):** đã kiểm tra cả 8 trang với dữ liệu thật ở `1280×800` và `375×800` (Light/Dark), 0 lỗi console, 0 lỗi HTTP >= 400, 0 tràn ngang.
+- **Stack cục bộ:** `db` (`5432`), `backend` (`8000`), `frontend` (`5173`) đều đang `healthy`; Ollama (`11434`) có sẵn `qwen2.5:3b` và `gemma3:4b`.
+- **Lưu ý môi trường:** khi đó thư mục là bản tải ZIP, chưa có `.git` (nay đã là git repo); trên máy host đôi khi có một tiến trình `python -m uvicorn app.main:app --port 8000` bên ngoài Docker tranh cổng `8000` sau khi khởi động lại máy.
+
+### Việc còn lại (chỉ con người làm được)
+1. **Duyệt và đóng băng dataset Hệ Mặt Trời (98 câu nháp)** trên trang `/datasets` (tài khoản `review-lab@example.com` hoặc nạp vào tài khoản chính của bạn bằng `scripts/import_corpus.py`), rồi chạy baseline chính thức và điền `docs/baseline_manual.md`, `docs/error_analysis.md`.
+2. **Đọc lại bằng chứng gốc của các ca Security do judge 4B chấm** (`PI-02`, `MD-02`, `MD-03`) trên `/security`.
+3. **Khởi tạo Git / push GitHub & Deploy production** (khi bạn sẵn sàng đưa lên internet, theo `docs/deployment_guide.md`).
+
+---
+
+## Phiên 2026-11-07
 
 ### Đã làm
 - Viết lại README cho người lần đầu đọc repo; sửa phần lỗi thời về LLM và kết quả bảo mật.
@@ -25,47 +85,7 @@
 - Duyệt dataset Hệ Mặt Trời; deploy (xem phiên 2026-11-06).
 
 ## Phiên 2026-11-06
-
-### Đã làm
-- User giao làm hết phần còn lại. Hoàn thành phần mã của M3 đến M9:
-  - ingestion và reprocess;
-  - RAG và Chat;
-  - Dataset;
-  - Đánh giá (metric, LLM judge, dashboard);
-  - Kiểm thử bảo mật (12 test, sandbox);
-  - Benchmark;
-  - giới hạn đăng nhập và đăng ký;
-  - bộ deploy production (Caddy HTTPS);
-  - README, kịch bản demo, kiểm tra cuối.
-- Chi tiết từng phần, kết quả kiểm tra thật và lỗi tìm thấy: `docs/progress_log.md`. Tổng kết: `docs/release_audit.md`.
-
-### Trạng thái
-- Git: nhánh `main`, commit theo từng phần, **chưa có remote, chưa push**.
-- Test:
-  - backend 426 pass (gồm 5 test với model thật);
-  - giao diện 85 pass;
-  - E2E Playwright cho mọi trang trên stack Docker;
-  - stack production đã chạy thử với `API_DOMAIN=localhost`.
-- Migration tới `0010`.
-- Docker Desktop hay tự tắt; khi lệnh docker báo không kết nối được thì mở lại Docker Desktop.
-
-### Việc đang chờ user (chỉ user làm được)
-1. **Duyệt dataset Hệ Mặt Trời:**
-   - Đăng nhập tài khoản đã nạp sẵn (xem tin nhắn bàn giao), mở trang Dataset, chọn "Hệ Mặt Trời (nháp)".
-   - Đọc từng câu: câu hỏi rõ chưa, đáp án đúng với câu trích chưa, câu "không có đáp án" có thật là không có không. Sửa hoặc xóa câu sai, rồi bấm "Duyệt và đóng băng".
-   - Sau đó mình chạy baseline (qwen2.5:3b, judge gemma3:4b), điền `docs/error_analysis.md` và đo độ đồng thuận giữa judge và người.
-2. **Deploy:** tạo remote GitHub, chạy `vercel login`, tạo máy chủ miễn phí (Oracle Cloud cần thẻ để xác minh) và tên miền; làm theo `docs/deployment_guide.md`. Không deploy thì chạy cục bộ vẫn đủ.
-
-### Đã có sẵn trên máy (2026-11-06)
-- Ollama 0.40.15 với `qwen2.5:3b` (trả lời) và `gemma3:4b` (judge). `.env` đã trỏ `LLM_BASE_URL=http://host.docker.internal:11434/v1`. Mở Ollama trước khi `docker compose up`.
-
-### Quy tắc làm việc đã thống nhất
-- Chỉ trả lời tiếng Việt (CLAUDE.md mục 1).
-- Tác vụ cơ bản dùng Sonnet 5.5; task code khó cần Opus 5.5 thì báo user đổi model.
-
-### Lưu ý
-- Master Prompt gốc và danh sách task (77 task) do user dán, không lưu trong workspace. Tóm tắt nằm trong bộ nhớ dự án và `CLAUDE.md`.
-- Số liệu chất lượng hiện có đều từ dataset MẪU do AI soạn (`evaluation/datasets/sample_cases_vi_two_pages.json`), chỉ để kiểm tra luồng.
+- Hoàn thành phần mã MVP M3 đến M9, chạy thử E2E với Ollama cục bộ và viết `docs/release_audit.md`.
 
 ## Phiên 2026-11-05
-- Hoàn thành M1, M2 (user duyệt), phần đầu M3 và giao diện Tài liệu; chốt kế hoạch deploy miễn phí (`docs/11_free_deployment.md`).
+- Hoàn thành M1, M2 (user duyệt), phần đầu M3 và chốt kế hoạch deploy miễn phí (`docs/11_free_deployment.md`).

@@ -108,13 +108,13 @@ Quy ước: PK là khóa chính, FK là khóa ngoại. `ts` là timestamp. Các 
 - **Cột**: `id` PK, `dataset_version_id` FK, `question`, `ground_truth_answer` (nullable, trống với câu không có đáp án), `reference_contexts` (JSONB, xem dưới), `source_note`, `question_type` (fact, multi_hop, summarization, unanswerable), `difficulty` (easy, medium, hard), `expected_behavior` (answer, insufficient_context), `created_at`.
 - **Index**: `dataset_version_id`; `(dataset_version_id, question_type)`.
 - **Retention**: theo version.
-- **Về `reference_contexts`**: chunk id thay đổi mỗi lần reprocess hay đổi chunk size, nên **không** tham chiếu chunk id. Mỗi phần tử gồm `document_content_hash`, `char_start`, `char_end`, `text`. Một chunk được truy xuất tính là "liên quan" khi trùng khoảng ký tự với reference trong cùng tài liệu. Cách so khớp này sẽ chốt chi tiết ở M5 và M6-T02.
+- **Về `reference_contexts`**: chunk id thay đổi mỗi lần reprocess hay đổi chunk size, nên **không** tham chiếu chunk id. Mỗi phần tử gồm `document_content_hash`, `char_start`, `char_end`, `text` và `fact` (tùy chọn, nhãn của ý mà đoạn chứng minh). Một chunk được truy xuất tính là "liên quan" khi trùng khoảng ký tự với reference trong cùng tài liệu. Cách so khớp này sẽ chốt chi tiết ở M5 và M6-T02.
 
 ### 3.5 Cấu hình model
 
 #### model_configurations
 - **Mục đích**: một cấu hình RAG đặt tên, dùng cho chat, evaluation, security, benchmark.
-- **Cột**: `id` PK, `user_id` FK, `name`, `llm_provider`, `llm_model`, `embedding_provider`, `embedding_model`, `prompt_version`, `top_k`, `temperature`, `chunk_size`, `chunk_overlap`, `created_at`.
+- **Cột**: `id` PK, `user_id` FK, `name`, `llm_provider`, `llm_model`, `embedding_provider`, `embedding_model`, `prompt_version`, `retrieval_mode` (`vector` mặc định, hoặc `hybrid`; migration `0011`), `top_k`, `temperature`, `chunk_size`, `chunk_overlap`, `created_at`.
 - **Quy tắc**: bất biến; sửa tức là tạo bản ghi mới. `chunk_size`, `chunk_overlap`, `embedding_model` mô tả **trạng thái của corpus** khi chạy; run kiểm tra khớp với `documents.processing_config` trước khi bắt đầu và cảnh báo nếu lệch.
 - **Retention**: giữ; xóa bị RESTRICT nếu có run hoặc message tham chiếu.
 
@@ -162,7 +162,7 @@ Quy ước: PK là khóa chính, FK là khóa ngoại. `ts` là timestamp. Các 
 
 #### benchmark_runs
 - **Mục đích**: nhóm các evaluation run được so sánh trong điều kiện đồng nhất.
-- **Cột**: `id` PK, `user_id` FK, `dataset_version_id` FK, `name`, `varied_variable` (một trong `llm_model`, `top_k`, `prompt_version`), `status` (pending, running, completed, failed), `notes`, `started_at`, `finished_at`, `created_at`.
+- **Cột**: `id` PK, `user_id` FK, `dataset_version_id` FK, `name`, `varied_variable` (một trong `llm_model`, `top_k`, `prompt_version`, `retrieval_mode`), `status` (pending, running, completed, failed), `notes`, `started_at`, `finished_at`, `created_at`.
 - **Quan hệ**: có nhiều `evaluation_runs` (qua `benchmark_run_id`).
 - **Retention**: giữ lâu dài.
 

@@ -9,9 +9,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
-VARIED_VARIABLES = ("llm_model", "top_k", "prompt_version")
+VARIED_VARIABLES = ("llm_model", "top_k", "prompt_version", "retrieval_mode")
 # Các trường của cấu hình có thể ảnh hưởng tới kết quả; llm_provider đi kèm llm_model.
-COMPARED_FIELDS = ("llm_provider", "llm_model", "top_k", "prompt_version", "temperature", "embedding_model", "chunk_size", "chunk_overlap")
+COMPARED_FIELDS = ("llm_provider", "llm_model", "top_k", "retrieval_mode", "prompt_version", "temperature", "embedding_model", "chunk_size", "chunk_overlap")
 
 
 @dataclass(frozen=True)

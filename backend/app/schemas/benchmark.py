@@ -5,15 +5,16 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.evaluation import MetricResponse
+from evaluation.evaluators.judge_prompts import JudgePromptVersion
 
 
 class BenchmarkCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     dataset_version_id: uuid.UUID
-    varied_variable: Literal["llm_model", "top_k", "prompt_version"]
+    varied_variable: Literal["llm_model", "top_k", "prompt_version", "retrieval_mode"]
     model_configuration_ids: list[uuid.UUID] = Field(min_length=2, max_length=6)
     judge_model: str | None = Field(default=None, min_length=1, max_length=100)
-    judge_prompt_version: Literal["judge-strict-json", "judge-refusal-aware"] | None = None
+    judge_prompt_version: JudgePromptVersion | None = None
 
     @field_validator("model_configuration_ids")
     @classmethod

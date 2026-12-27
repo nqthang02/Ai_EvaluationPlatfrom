@@ -20,6 +20,7 @@ class ModelConfiguration(Base):
         CheckConstraint("temperature >= 0 AND temperature <= 2", name="ck_model_configurations_temperature"),
         CheckConstraint("chunk_size >= 1", name="ck_model_configurations_chunk_size"),
         CheckConstraint("chunk_overlap >= 0 AND chunk_overlap < chunk_size", name="ck_model_configurations_chunk_overlap"),
+        CheckConstraint("retrieval_mode IN ('vector', 'hybrid')", name="ck_model_configurations_retrieval_mode"),
         Index("ix_model_configurations_user_id", "user_id"),
     )
 
@@ -31,6 +32,7 @@ class ModelConfiguration(Base):
     embedding_provider: Mapped[str] = mapped_column(String(50))
     embedding_model: Mapped[str] = mapped_column(String(100))
     prompt_version: Mapped[str] = mapped_column(String(50))
+    retrieval_mode: Mapped[str] = mapped_column(String(20), server_default="vector")
     top_k: Mapped[int]
     temperature: Mapped[float]
     # Mô tả trạng thái corpus khi chạy (chunk size và overlap tính bằng từ).

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import yaml
 
+from ai_engine.pipeline.rag_config import RETRIEVAL_MODES
 from app.core.config import settings
 
 
@@ -17,6 +18,7 @@ class RagDefaults:
     chunk_size: int
     chunk_overlap: int
     top_k: int
+    retrieval_mode: str
     prompt_version: str
     temperature: float
 
@@ -42,6 +44,7 @@ def get_rag_defaults() -> RagDefaults:
         chunk_size=int(data["chunking"]["chunk_size"]),
         chunk_overlap=int(data["chunking"]["chunk_overlap"]),
         top_k=int(data["retrieval"]["top_k"]),
+        retrieval_mode=str(data["retrieval"]["mode"]),
         prompt_version=str(data["generation"]["prompt_version"]),
         temperature=float(data["generation"]["temperature"]),
     )
@@ -49,4 +52,6 @@ def get_rag_defaults() -> RagDefaults:
         raise ValueError("rag_default.yaml: chunk_overlap phải từ 0 đến nhỏ hơn chunk_size")
     if defaults.top_k < 1:
         raise ValueError("rag_default.yaml: top_k phải ít nhất là 1")
+    if defaults.retrieval_mode not in RETRIEVAL_MODES:
+        raise ValueError(f"rag_default.yaml: retrieval.mode phải là một trong {RETRIEVAL_MODES}")
     return defaults

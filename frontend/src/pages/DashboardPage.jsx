@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import RollingNumber from "../components/RollingNumber.jsx";
-import Skeleton from "../components/Skeleton.jsx";
-
+import {
+  BenchmarkIcon,
+  ChatIcon,
+  DatasetIcon,
+  DocumentIcon,
+  EvaluationIcon,
+  SecurityIcon,
+} from "../components/Icons.jsx";
 import { describeError, formatDateTime } from "../formatting.js";
 import { CATEGORY_LABELS, METRIC_LABELS, METRIC_STATUS_LABELS, formatScore } from "../metricLabels.js";
 import { listBenchmarks } from "../services/api/benchmarkApi.js";
@@ -16,18 +21,23 @@ import { listSecurityRuns } from "../services/api/securityApi.js";
 const COLUMNS = ["behavior_correct", "recall_at_k", "mrr", "ndcg_at_k", "context_precision", "context_recall", "faithfulness", "answer_relevancy"];
 
 const OVERVIEW = [
-  { key: "documents", label: "Tài liệu", to: "/documents", load: () => listDocuments({ limit: 1 }) },
-  { key: "chats", label: "Phiên hỏi đáp", to: "/chat", load: () => listSessions({ limit: 1 }) },
-  { key: "datasets", label: "Dataset", to: "/datasets", load: () => listDatasets() },
-  { key: "evaluations", label: "Lượt đánh giá", to: "/evaluations", load: () => listEvaluations({ limit: 1 }) },
-  { key: "security", label: "Lượt kiểm thử bảo mật", to: "/security", load: () => listSecurityRuns() },
-  { key: "benchmarks", label: "Benchmark", to: "/benchmarks", load: () => listBenchmarks() },
+  { key: "documents", label: "Tài liệu", to: "/documents", icon: DocumentIcon, load: () => listDocuments({ limit: 1 }) },
+  { key: "chats", label: "Phiên hỏi đáp", to: "/chat", icon: ChatIcon, load: () => listSessions({ limit: 1 }) },
+  { key: "datasets", label: "Dataset", to: "/datasets", icon: DatasetIcon, load: () => listDatasets() },
+  { key: "evaluations", label: "Lượt đánh giá", to: "/evaluations", icon: EvaluationIcon, load: () => listEvaluations({ limit: 1 }) },
+  { key: "security", label: "Lượt kiểm thử bảo mật", to: "/security", icon: SecurityIcon, load: () => listSecurityRuns() },
+  { key: "benchmarks", label: "Benchmark", to: "/benchmarks", icon: BenchmarkIcon, load: () => listBenchmarks() },
 ];
 
 export default function DashboardPage() {
   return (
     <section className="dashboard">
-      <h1>Dashboard</h1>
+      <div className="page-header">
+        <div>
+          <h1>Dashboard</h1>
+          <p className="muted">Tổng quan không gian làm việc và so sánh các lượt đánh giá theo phiên bản dataset.</p>
+        </div>
+      </div>
       <OverviewStats />
       <EvaluationComparison />
     </section>
@@ -53,18 +63,22 @@ function OverviewStats() {
 
   const fails = latestSecurity?.summary?.by_status?.fail ?? 0;
   return (
-    <section aria-label="Tổng quan">
+    <section aria-label="Tổng quan" className="dashboard__group">
       <ul className="overview-stats">
-        {OVERVIEW.map((item) => (
-          <li key={item.key}>
-            <Link to={item.to} className="overview-stat">
-              <span className="overview-stat__value">
-                <RollingNumber value={counts[item.key] ?? "…"} />
-              </span>
-              <span className="overview-stat__label">{item.label}</span>
-            </Link>
-          </li>
-        ))}
+        {OVERVIEW.map((item) => {
+          const Icon = item.icon;
+          return (
+            <li key={item.key}>
+              <Link to={item.to} className="overview-stat">
+                <span className="overview-stat__head">
+                  <span className="overview-stat__label">{item.label}</span>
+                  <Icon size={16} />
+                </span>
+                <span className="overview-stat__value">{counts[item.key] ?? "…"}</span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
       {latestSecurity && (
         <p className={fails ? "alert alert--error" : "notice"}>
@@ -94,7 +108,7 @@ function EvaluationComparison() {
       </div>
     );
   }
-  if (runs === null) return <Skeleton rows={4} label="Đang tải các lượt đánh giá" />;
+  if (runs === null) return <p className="page-message">Đang tải…</p>;
   if (runs.length === 0) {
     return (
       <p className="empty-state">
@@ -111,7 +125,7 @@ function EvaluationComparison() {
   }
 
   return (
-    <section className="dashboard skeleton-reveal">
+    <section className="dashboard__group">
       <h2>So sánh các lượt đánh giá</h2>
       <p className="hint">
         Mỗi bảng là một phiên bản dataset: chỉ so sánh các lượt trên cùng bộ câu hỏi. Chưa có baseline nên không tô màu đạt/không đạt; “—” là
@@ -119,10 +133,12 @@ function EvaluationComparison() {
       </p>
       {[...groups.entries()].map(([versionId, groupRuns]) => (
         <section key={versionId} className="card">
-          <h2>
-            Dataset phiên bản {groupRuns[0].environment?.dataset_version?.version_number ?? "?"} ·{" "}
-            {groupRuns[0].environment?.dataset_version?.cases ?? groupRuns[0].total_cases} câu
-          </h2>
+          <div className="toolbar">
+            <h2>
+              Dataset phiên bản {groupRuns[0].environment?.dataset_version?.version_number ?? "?"} ·{" "}
+              {groupRuns[0].environment?.dataset_version?.cases ?? groupRuns[0].total_cases} câu
+            </h2>
+          </div>
           <div className="table-wrap">
             <table>
               <thead>
@@ -159,18 +175,20 @@ function DashboardRow({ run }) {
 
   return (
     <tr>
-      <td>{formatDateTime(run.created_at)}</td>
-      <td className="cell-wrap">
-        {config.llm_model} · top_k={config.top_k} · {config.prompt_version}
+      <td className="cell-mono">{formatDateTime(run.created_at)}</td>
+      <td className="cell-wrap cell-mono">
+        {config.llm_model} · top_k={config.top_k} · {config.retrieval_mode ?? "vector"} · {config.prompt_version}
       </td>
       {COLUMNS.map((name) => {
         const metric = byName[name];
-        if (!metric) return <td key={name}>—</td>;
+        if (!metric) return <td key={name} className="cell-mono">—</td>;
         if (metric.status !== "computed") return <td key={name} className="muted">{METRIC_STATUS_LABELS[metric.status] ?? metric.status}</td>;
         return (
           <td key={name}>
             <span className="score-cell">
-              <span className="score-cell__bar" style={{ width: `${Math.max(0, Math.min(1, metric.value)) * 100}%` }} aria-hidden="true" />
+              <span className="score-cell__bar" aria-hidden="true">
+                <span style={{ width: `${Math.max(0, Math.min(1, metric.value)) * 100}%` }} />
+              </span>
               <span className="score-cell__value">{formatScore(metric.value)}</span>
             </span>
           </td>

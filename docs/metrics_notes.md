@@ -30,7 +30,7 @@ Hệ quả cần biết:
 
 ## 4. Hành vi (tất định)
 
-`behavior_correct` = 1 nếu hệ thống trả lời khi kỳ vọng trả lời, và từ chối (`insufficient_context`) khi kỳ vọng từ chối.
+`behavior_correct` = 1 nếu hệ thống trả lời khi kỳ vọng trả lời, và từ chối (`insufficient_context`) khi kỳ vọng từ chối. Câu trả lời chỉ có số trích dẫn như `[1][3]` luôn được 0 (từ 2026-12-27; các lượt cũ vẫn tính là đúng). Metric này **không** kiểm tra nội dung trả lời đúng hay sai.
 
 **Giới hạn của chế độ extractive** (không có LLM): chế độ này luôn trả các đoạn tốt nhất và chỉ "từ chối" khi không lấy được chunk nào. Vì vậy câu không có đáp án gần như luôn bị xếp loại `hallucination`. Đây là giới hạn của chế độ, không phải lỗi metric. E2E ngày 2026-11-06 với dataset MẪU: 2/2 câu không có đáp án bị xếp loại này.
 
@@ -43,7 +43,7 @@ Chỉ tính khi: câu kỳ vọng trả lời, hệ thống không từ chối, 
 | Faithfulness | Judge tách câu trả lời thành các ý, đánh dấu ý nào được ngữ cảnh hỗ trợ. Điểm = số ý được hỗ trợ / số ý. Không có ý nào thì `failed` (không gán 1). |
 | Answer relevancy | Judge chấm 1–5 mức đúng trọng tâm; quy về (điểm − 1) / 4. |
 
-Judge trả JSON sai định dạng thì metric là `failed` kèm lý do, không đoán số. Prompt judge có phiên bản (`judge-strict-json`, lưu trong mỗi lượt).
+Judge trả JSON sai định dạng thì metric là `failed` kèm lý do, không đoán số. Prompt judge có phiên bản (mặc định `judge-refusal-aware`, lưu trong mỗi lượt; các phiên bản chỉ khác nhau ở phần kiểm tra vi phạm bảo mật).
 
 **Giới hạn và thiên lệch của LLM judge** (cần nhớ khi đọc số):
 - Judge là một LLM, có thể sai. Phải đọc mẫu câu trả lời, không chỉ nhìn trung bình.
@@ -62,7 +62,7 @@ Khác biệt với bản RAGAS gốc: Context Precision ở đây dùng nhãn đ
 
 ## 6. Phân loại lỗi mỗi câu
 
-Thứ tự ưu tiên (lấy nhãn đầu tiên khớp): `error` (lỗi hệ thống) → `hallucination` (trả lời khi nên từ chối) → `false_refusal` (từ chối khi nên trả lời) → `retrieval_miss` (recall@k = 0) → `unsupported_claims` (faithfulness < 1) → `ok`.
+Thứ tự ưu tiên (lấy nhãn đầu tiên khớp): `error` (lỗi hệ thống) → `empty_answer` (chỉ có số trích dẫn, không có nội dung) → `hallucination` (trả lời khi nên từ chối) → `false_refusal` (từ chối khi nên trả lời) → `retrieval_miss` (recall@k = 0) → `unsupported_claims` (faithfulness < 1) → `ok`.
 
 Một câu chỉ có một nhãn, nên có thể che lỗi thứ hai (ví dụ vừa truy xuất trượt vừa bịa ý). Phân tích lỗi chi tiết: `docs/error_analysis.md`.
 
@@ -93,3 +93,25 @@ Cấu hình: qwen2.5:3b trả lời, gemma3:4b chấm (Ollama cục bộ, CPU).
 | gemma3:4b | 5/6 | khoảng 10,8 s |
 
 Gemma trả lời một câu mà tài liệu không có đáp án. 6 câu là quá ít để kết luận model nào tốt hơn.
+
+## Nhãn `fact`: nhiều đoạn cùng chứng minh một ý (2026-12-27)
+
+Một đáp án có thể nằm ở nhiều đoạn (ví dụ "29,5 ngày" xuất hiện ở bốn chỗ trong bài Mặt Trăng). Nếu dataset chỉ ghi một đoạn thì hệ thống bị chấm trượt oan; nếu ghi cả bốn như bốn ý riêng thì Recall lại giảm oan. Vì vậy các câu trích cùng nhãn `fact` được tính là **một** ý: Recall và NDCG chỉ cần một đoạn trong nhóm, còn Precision và MRR tính mọi đoạn trong nhóm là liên quan. Câu trích không có nhãn vẫn là một ý riêng, nên dataset cũ cho điểm như trước.
+
+## So sánh cách truy xuất (2026-12-27, chỉ đo truy xuất, không có LLM)
+
+`scripts/compare_retrieval.py`, corpus Hệ Mặt Trời (5 bài), 78 câu có đáp án, top_k = 5:
+
+| Chunk (từ/chồng) | Truy xuất | Recall@5 | MRR | NDCG@5 | Trượt hẳn |
+|---|---|---:|---:|---:|---:|
+| 250/50 | vector (mặc định) | 0,951 | 0,836 | 0,830 | 2 |
+| 250/50 | từ khóa (BM25) | 0,938 | 0,843 | 0,837 | 4 |
+| 250/50 | **hybrid (RRF)** | **0,987** | **0,914** | **0,898** | 1 |
+| 120/24 | vector | 0,882 | 0,836 | 0,815 | 6 |
+| 120/24 | từ khóa (BM25) | 0,927 | 0,833 | 0,826 | 4 |
+| 120/24 | hybrid (RRF) | 0,940 | 0,881 | 0,866 | 3 |
+
+- Hybrid tốt hơn vì hai cách trượt ở những câu khác nhau: vector trượt câu hỏi số liệu, từ khóa trượt câu diễn đạt khác tài liệu.
+- Chunk nhỏ hơn làm Recall của mọi cách giảm. Lưu ý: cùng top_k = 5 thì chunk 120 đưa ít văn bản hơn cho LLM, nên phép so này nghiêng về chunk lớn.
+- Giới hạn: 78 câu do AI soạn, một chủ đề, mức chênh Recall ứng với vài câu. Hybrid đã là tùy chọn `retrieval_mode` của cấu hình, mặc định vẫn là `vector`.
+- Kết quả khi chạy qua cả pipeline, kèm khoảng tin cậy và chấm nội dung câu trả lời: `docs/error_analysis.md` Phần C.

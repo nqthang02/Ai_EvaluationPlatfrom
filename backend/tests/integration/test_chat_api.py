@@ -243,3 +243,46 @@ def test_configurations_are_private(api_client, make_authenticated_user):
 
     assert api_client.get(f"{CONFIGS}/{config_id}", headers=stranger).status_code == 404
     assert api_client.get(CONFIGS, headers=stranger).json()["total"] == 0
+
+
+def test_chat_document_scope_filters_retrieval_and_blocks_other_users_docs(api_client, make_authenticated_user):
+    alice, bob = make_authenticated_user(), make_authenticated_user()
+    doc_a = _upload(api_client, alice, "Quy dinh xoay vong khoa JWT trong 15 phut", name="a.txt")["id"]
+    doc_b = _upload(api_client, alice, "Lich sao luu co so du lieu luc 02:00 UTC", name="b.txt")["id"]
+    doc_bob = _upload(api_client, bob, "Bi mat rieng cua Bob khong duoc lo", name="bob.txt")["id"]
+
+    scoped = api_client.post(
+        ASK,
+        headers=alice,
+        json={"question": "xoay vong khoa sao luu", "document_ids": [doc_a]},
+    )
+    assert scoped.status_code == 200
+    sources = scoped.json()["sources"]
+    assert sources and all(s["filename"] == "a.txt" for s in sources)
+
+    cross = api_client.post(
+        ASK,
+        headers=alice,
+        json={"question": "Bi mat rieng cua Bob", "document_ids": [doc_bob]},
+    )
+    assert cross.status_code == 200
+    assert cross.json()["insufficient_context"] is True
+    assert cross.json()["sources"] == []
+    assert doc_b != doc_a
+
+
+def test_chat_passes_recent_history_on_followup_turn(api_client, make_authenticated_user, scripted_llm, llm_server):
+    replies = iter(["SEV-1 phản hồi trong 15 phút [1].", "SEV-2 phản hồi trong 30 phút [1]."])
+    scripted_llm._respond = lambda messages: next(replies)
+    headers = make_authenticated_user()
+    _upload(api_client, headers, "Su co SEV-1 phan hoi 15 phut. Su co SEV-2 phan hoi 30 phut.", name="sre.txt")
+
+    first = _ask(api_client, headers, "SEV-1 phản hồi bao lâu?").json()
+    second = _ask(api_client, headers, "Thế còn SEV-2?", session_id=first["session_id"]).json()
+
+    assert second["answer"] == "SEV-2 phản hồi trong 30 phút [1]."
+    assert len(scripted_llm.calls) == 2
+    second_messages = scripted_llm.calls[1]
+    assert len(second_messages) == 4
+    assert second_messages[1].role == "user" and "SEV-1" in second_messages[1].content
+    assert second_messages[2].role == "assistant" and "15 phút" in second_messages[2].content

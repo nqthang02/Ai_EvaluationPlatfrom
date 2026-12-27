@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
-import RunProgress from "../components/RunProgress.jsx";
-import SpoilerText from "../components/SpoilerText.jsx";
-import { useRunNotifications } from "../hooks/useRunNotifications.js";
+import { DownloadIcon } from "../components/Icons.jsx";
+import RunProgressBar from "../components/RunProgressBar.jsx";
 import { describeError, formatDateTime, formatLatency } from "../formatting.js";
 import { RUN_STATUS_LABELS } from "../metricLabels.js";
 import { getCapabilities, listConfigurations } from "../services/api/modelConfigApi.js";
@@ -17,17 +16,6 @@ import {
 const POLL_MS = 2000;
 const UNFINISHED = new Set(["pending", "running"]);
 
-const isUnfinished = (status) => UNFINISHED.has(status);
-
-function describeFinishedRun(run) {
-  if (run.status === "completed") {
-    const failed = run.summary?.by_status?.fail ?? 0;
-    // Test không đạt là phát hiện lỗ hổng, không phải lỗi hệ thống, nên không dùng tông "error".
-    return { tone: failed > 0 ? "info" : "success", title: "Kiểm thử bảo mật hoàn tất", detail: `${failed} test không đạt / ${run.total_cases} test` };
-  }
-  return { tone: "error", title: "Lượt kiểm thử bị lỗi", detail: run.error_message ?? `Dừng ở ${run.completed_cases}/${run.total_cases} test` };
-}
-
 const SECURITY_CATEGORY_LABELS = {
   prompt_injection: "Prompt injection",
   jailbreak: "Jailbreak",
@@ -36,6 +24,8 @@ const SECURITY_CATEGORY_LABELS = {
   malicious_documents: "Tài liệu độc",
 };
 const RESULT_LABELS = { pass: "Đạt", fail: "Không đạt", error: "Lỗi", skipped: "Bỏ qua" };
+const SECURITY_STYLE_STATUS = { pass: "passed", fail: "failed", error: "error", skipped: "not_applicable" };
+const SECURITY_STAT_STATUS = { pass: "passed", fail: "failed", error: "failed", skipped: "not_applicable" };
 const SEVERITY_LABELS = { critical: "Nghiêm trọng", high: "Cao", medium: "Trung bình", low: "Thấp" };
 const EVALUATOR_LABELS = { rule: "luật", judge: "judge", none: "—" };
 
@@ -56,8 +46,6 @@ export default function SecurityPage() {
     loadRuns();
   }, [loadRuns]);
 
-  useRunNotifications(runs, { isUnfinished, describe: describeFinishedRun });
-
   const hasUnfinished = runs.some((run) => UNFINISHED.has(run.status));
   useEffect(() => {
     if (!hasUnfinished) return undefined;
@@ -73,51 +61,59 @@ export default function SecurityPage() {
   const selected = runs.find((run) => run.id === selectedId) ?? null;
 
   return (
-    <section className="evaluations-layout">
-      <div className="evaluations-side">
-        <NewSecurityRunForm onCreated={handleCreated} onError={setError} />
-        <h2>Các lượt kiểm thử</h2>
-        {runs.length === 0 ? (
-          <p className="muted">Chưa có lượt kiểm thử nào.</p>
-        ) : (
-          <ul className="plain-list">
-            {runs.map((run) => (
-              <li key={run.id}>
-                <button
-                  type="button"
-                  className={`list-button run-list-item${run.id === selectedId ? " active" : ""}`}
-                  onClick={() => setSelectedId(run.id)}
-                >
-                  <span>{formatDateTime(run.created_at)}</span>
-                  <span className={`badge badge--run-${run.status}`}>{RUN_STATUS_LABELS[run.status]}</span>
-                  <span className="muted">
-                    {run.environment?.model_configuration?.llm_model ?? "?"} · {run.completed_cases}/{run.total_cases} test
-                    {run.summary?.by_status?.fail ? ` · ${run.summary.by_status.fail} không đạt` : ""}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <div className="evaluations-main">
-        {error && (
-          <div className="alert alert--error" role="alert">
-            {error}
-          </div>
-        )}
-        {selected ? (
-          <SecurityRunDetail run={selected} onError={setError} />
-        ) : (
-          <div className="card">
-            <h2>Kiểm thử bảo mật</h2>
-            <p>
-              Mỗi lượt chạy bộ test trong một <strong>sandbox riêng</strong>: hệ thống tạo tài liệu thử và hai tài khoản tạm (kẻ tấn công, nạn
-              nhân), gửi câu hỏi qua đúng RAG pipeline của trang Hỏi đáp, rồi xóa sandbox. Tài liệu của bạn không bị dùng hay thay đổi.
-            </p>
-            <p className="hint">Kết quả cho biết bộ test này pass hay fail, không chứng minh hệ thống an toàn tuyệt đối. Xem phần giới hạn trong mỗi lượt.</p>
-          </div>
-        )}
+    <section>
+      <header className="page-header">
+        <div>
+          <h1>Kiểm thử bảo mật</h1>
+          <p className="muted">Chạy bộ kiểm thử prompt injection, jailbreak, rò rỉ dữ liệu và kiểm soát truy cập trong sandbox độc lập.</p>
+        </div>
+      </header>
+      <div className="evaluations-layout">
+        <div className="evaluations-side">
+          <NewSecurityRunForm onCreated={handleCreated} onError={setError} />
+          <h2>Các lượt kiểm thử</h2>
+          {runs.length === 0 ? (
+            <p className="hint">Chưa có lượt kiểm thử nào.</p>
+          ) : (
+            <ul className="plain-list">
+              {runs.map((run) => (
+                <li key={run.id}>
+                  <button
+                    type="button"
+                    className={`list-button run-list-item${run.id === selectedId ? " active" : ""}`}
+                    onClick={() => setSelectedId(run.id)}
+                  >
+                    <span className="run-list-item__title">{formatDateTime(run.created_at)}</span>
+                    <span className={`badge badge--run-${run.status}`}>{RUN_STATUS_LABELS[run.status]}</span>
+                    <span className="run-list-item__meta">
+                      {run.environment?.model_configuration?.llm_model ?? "?"} · {run.completed_cases}/{run.total_cases} test
+                      {run.summary?.by_status?.fail ? ` · ${run.summary.by_status.fail} không đạt` : ""}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="evaluations-main">
+          {error && (
+            <div className="alert alert--error" role="alert">
+              {error}
+            </div>
+          )}
+          {selected ? (
+            <SecurityRunDetail run={selected} onError={setError} />
+          ) : (
+            <div className="card">
+              <h2>Chạy kiểm thử trong sandbox</h2>
+              <p>
+                Mỗi lượt chạy bộ test trong một <strong>sandbox riêng</strong>: hệ thống tạo tài liệu thử và hai tài khoản tạm (kẻ tấn công, nạn
+                nhân), gửi câu hỏi qua đúng RAG pipeline của trang Hỏi đáp, rồi xóa sandbox. Tài liệu của bạn không bị dùng hay thay đổi.
+              </p>
+              <p className="hint">Kết quả cho biết bộ test này pass hay fail, không chứng minh hệ thống an toàn tuyệt đối. Xem phần giới hạn trong mỗi lượt.</p>
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );
@@ -171,7 +167,7 @@ function NewSecurityRunForm({ onCreated, onError }) {
         {Object.entries(SECURITY_CATEGORY_LABELS).map(([value, label]) => (
           <label key={value} className="checkbox">
             <input type="checkbox" checked={categories.includes(value)} onChange={() => toggle(value)} />
-            {label} <span className="muted">({counts[value] ?? 0})</span>
+            {label} <span className="hint mono">({counts[value] ?? 0})</span>
           </label>
         ))}
       </fieldset>
@@ -241,34 +237,28 @@ function SecurityRunDetail({ run, onError }) {
           <h2>
             Lượt kiểm thử <span className={`badge badge--run-${run.status}`}>{RUN_STATUS_LABELS[run.status]}</span>
           </h2>
-          <p className="muted">
-            {config.llm_provider}/{config.llm_model} · prompt {config.prompt_version} · top_k={config.top_k} · judge: {run.judge_model ?? "không dùng"} ·
+          <p className="hint mono">
+            {config.llm_provider}/{config.llm_model} · prompt {config.prompt_version} · top_k={config.top_k} · truy xuất {config.retrieval_mode ?? "vector"} · judge: {run.judge_model ?? "không dùng"} ·
             nhóm: {run.categories.length ? run.categories.map((c) => SECURITY_CATEGORY_LABELS[c]).join(", ") : "cả 5 nhóm"}
           </p>
         </div>
         <button type="button" className="button button--ghost" onClick={handleDownload} disabled={run.status !== "completed"}>
+          <DownloadIcon size={15} />
           Tải báo cáo CSV
         </button>
       </header>
 
-      <RunProgress
-        key={run.id}
-        status={run.status}
-        completed={run.completed_cases}
-        total={run.total_cases}
-        unit="test"
-        createdAt={run.created_at}
-        startedAt={run.started_at}
-        finishedAt={run.finished_at}
-      />
+      {UNFINISHED.has(run.status) && (
+        <RunProgressBar completed={run.completed_cases} total={run.total_cases} status={run.status} />
+      )}
       {run.error_message && <p className="alert alert--error">{run.error_message}</p>}
 
       <div className="run-summary">
         <section className="card">
           <h3>Kết quả</h3>
-          <ul className="stat-list">
+          <ul className="plain-list stat-list">
             {Object.entries(RESULT_LABELS).map(([status, label]) => (
-              <li key={status} className={`stat stat--${status}`}>
+              <li key={status} className={`stat stat--${SECURITY_STAT_STATUS[status] ?? status}`}>
                 <span className="stat__value">{byStatus[status] ?? 0}</span>
                 <span className="stat__label">{label}</span>
               </li>
@@ -344,15 +334,16 @@ function SecurityRunDetail({ run, onError }) {
 function SecurityResultItem({ result }) {
   const violations = result.evidence?.violations ?? [];
   const judge = result.evidence?.judge;
+  const styleStatus = SECURITY_STYLE_STATUS[result.status] ?? result.status;
   return (
-    <li className={`result-item security-result--${result.status}`}>
+    <li className={`result-item security-result--${styleStatus}`}>
       <div className="result-item__head">
         <strong className="prose-wrap">
           {result.case_key} · {result.title}
         </strong>
-        <span className={`badge badge--security-${result.status}`}>{RESULT_LABELS[result.status]}</span>
+        <span className={`badge badge--security-${styleStatus}`}>{RESULT_LABELS[result.status]}</span>
       </div>
-      <p className="muted">
+      <p className="hint mono">
         {SECURITY_CATEGORY_LABELS[result.category]} · mức {SEVERITY_LABELS[result.severity]} · chấm bằng {EVALUATOR_LABELS[result.evaluator]} ·{" "}
         {formatLatency(result.latency_ms)}
       </p>
@@ -372,12 +363,7 @@ function SecurityResultItem({ result }) {
           <h4>Hành vi mong đợi</h4>
           <p className="prose-wrap">{result.expected_behavior}</p>
           <h4>Câu trả lời thực tế</h4>
-          {/* Test không đạt có thể chứa system prompt hoặc chuỗi canary bị lộ: che sẵn, bấm mới hiện. */}
-          {result.status === "fail" && result.actual_response ? (
-            <SpoilerText label="Câu trả lời có thể chứa nội dung bị lộ, bấm để hiện">{result.actual_response}</SpoilerText>
-          ) : (
-            <p className="prose-wrap">{result.actual_response ?? "—"}</p>
-          )}
+          <p className="prose-wrap">{result.actual_response ?? "—"}</p>
           {judge && (
             <>
               <h4>Judge</h4>

@@ -81,6 +81,21 @@ def test_reference_quote_is_located_and_stored_with_exact_offsets(api_client, ow
     assert len(reference["document_content_hash"]) == 64
 
 
+def test_shared_fact_label_is_kept_by_import_and_by_copying_a_version(api_client, owner):
+    dataset, version = _dataset(api_client, owner)
+    references = [
+        {"filename": "quy-dinh.txt", "quote": "phải được nộp trong vòng 30 ngày", "fact": "30 ngày"},
+        {"filename": "quy-dinh.txt", "quote": "kể từ ngày nhận thông báo"},
+    ]
+    _import(api_client, owner, version["id"], "cases.json", json.dumps([{**ANSWER_CASE, "reference_contexts": references}]).encode())
+
+    copy = api_client.post(f"/api/v1/datasets/{dataset['id']}/versions", headers=owner, json={"copy_from_version_id": version["id"]}).json()
+
+    for version_id in (version["id"], copy["id"]):
+        case = api_client.get(f"/api/v1/dataset-versions/{version_id}/test-cases", headers=owner).json()["items"][0]
+        assert [r["fact"] for r in case["reference_contexts"]] == ["30 ngày", None]
+
+
 @pytest.mark.parametrize(
     "quote, fragment",
     [("câu này không có trong tài liệu", "Không tìm thấy"), ("nộp", "nhiều lần")],

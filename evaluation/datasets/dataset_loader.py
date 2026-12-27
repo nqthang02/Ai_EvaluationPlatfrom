@@ -2,10 +2,13 @@
 
 JSON: một danh sách, hoặc {"test_cases": [...]}, mỗi phần tử:
     {"question", "ground_truth_answer", "question_type", "difficulty", "expected_behavior", "source_note",
-     "reference_contexts": [{"filename": "...", "quote": "..."}]}
+     "reference_contexts": [{"filename": "...", "quote": "...", "fact": "..."}]}
+
+`fact` (tùy chọn): các câu trích cùng nhãn chứng minh cùng một ý, hệ thống chỉ cần lấy được một trong số đó.
 
 CSV (UTF-8, có dòng tiêu đề) các cột: question, ground_truth_answer, question_type, difficulty, expected_behavior,
-source_note, reference_documents, reference_quotes. Nhiều tham chiếu thì ngăn bằng "||", hai cột phải khớp số lượng.
+source_note, reference_documents, reference_quotes, reference_facts (tùy chọn). Nhiều tham chiếu thì ngăn bằng "||", các
+cột phải khớp số lượng.
 """
 
 import csv
@@ -25,6 +28,7 @@ class ReferenceSpec:
     quote: str
     filename: str | None = None
     document_id: str | None = None
+    fact: str | None = None
 
 
 @dataclass(frozen=True)
@@ -86,7 +90,12 @@ def _from_mapping(row: int, data: dict) -> TestCaseSpec:
         if not isinstance(item, dict):
             raise ValueError("reference_contexts phải là danh sách đối tượng")
         references.append(
-            ReferenceSpec(quote=str(item.get("quote") or ""), filename=_clean(item.get("filename")), document_id=_clean(item.get("document_id")))
+            ReferenceSpec(
+                quote=str(item.get("quote") or ""),
+                filename=_clean(item.get("filename")),
+                document_id=_clean(item.get("document_id")),
+                fact=_clean(item.get("fact")),
+            )
         )
     return TestCaseSpec(
         row=row,
@@ -121,7 +130,13 @@ def _parse_csv(text: str) -> list[dict]:
         quotes = [q.strip() for q in (record.get("reference_quotes") or "").split(_SEPARATOR) if q.strip()]
         if len(documents) != len(quotes):
             raise ValueError(f"Dòng {reader.line_num}: số reference_documents và reference_quotes không khớp")
-        record["reference_contexts"] = [{"filename": d, "quote": q} for d, q in zip(documents, quotes)]
+        # Giữ ô trống giữa hai dấu ngăn: reference đó là một ý riêng, không có nhãn.
+        facts = [f.strip() for f in (record.get("reference_facts") or "").split(_SEPARATOR)]
+        if not any(facts):
+            facts = [""] * len(quotes)
+        if len(facts) != len(quotes):
+            raise ValueError(f"Dòng {reader.line_num}: số reference_facts và reference_quotes không khớp")
+        record["reference_contexts"] = [{"filename": d, "quote": q, "fact": f} for d, q, f in zip(documents, quotes, facts)]
         rows.append(record)
     return rows
 

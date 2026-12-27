@@ -1,0 +1,21 @@
+{
+  "skills": {
+    "impeccable": {
+      "commit": "e27f603ee6259fd7a7bc1429b9006a1bb3f16bca",
+      "computedHash": "b8aa2b17eacffd2d44122e1fe104c456d1998e3a8272a8ad33329980e9b2113a",
+      "installMode": "copy",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
+    },
+    "lucian-uxui": {
+      "commit": "36f9a57dac3bee6b74c83a362d51479c3041bde4",
+      "computedHash": "2d703220414628fbf62615af29b8688c62a07ebfa3e4be842f5b87cfa567d4fa",
+      "installMode": "copy",
+      "skillPath": "skills/lucian-uxui/SKILL.md",
+      "source": "Seokwoooo/lucian-uxui",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

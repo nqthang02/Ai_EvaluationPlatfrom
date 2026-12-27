@@ -1,10 +1,10 @@
 # 09. Cây thư mục repo và File manifest (M1-T09)
 
-Trạng thái: bản nháp chờ duyệt. Đã điều chỉnh bản đề xuất của Master Prompt theo MVP (mục 2).
+Trạng thái: đang dùng; đối chiếu với `git ls-files` lần cuối ngày 2026-12-26. Mục 2 ghi các thay đổi so với đề xuất của Master Prompt.
 
 ## 1. Trạng thái và quy ước
 
-- **Created**: file đã có trong repo (hiện đều rỗng, chưa có nội dung).
+- **Created**: file đã có trong repo nhưng chưa có nội dung.
 - **Planned**: file chưa tồn tại, sẽ được tạo ở milestone ghi trong cột cuối. **Không tạo trước.**
 - Các trạng thái còn lại: Implemented, Tested, Needs Revision (dùng từ M2 trở đi).
 - Cột **Dùng bởi** cho biết ai import hoặc gọi file này. Cột **Milestone** là lúc file được hiện thực.
@@ -51,24 +51,24 @@ Trạng thái: bản nháp chờ duyệt. Đã điều chỉnh bản đề xuấ
 - `.githooks/pre-commit`: chặn commit làm lộ secret. Bật bằng `git config core.hooksPath .githooks`.
 - `LICENSE`: giấy phép MIT cho mã nguồn (user chọn). Corpus Wikipedia vẫn theo CC BY-SA 4.0.
 
-### Sẽ thêm khi tới milestone (Planned, chưa tạo)
+### Nâng cấp UI Workbench, dữ liệu đa định dạng, Chatbot & Prompt Guard (2026-12-18 đến 2026-12-20)
+- `ai_engine/pipeline/prompt_guard.py` + `backend/tests/unit/test_prompt_guard.py`: lớp phòng thủ heuristic chống direct prompt injection cho phiên bản prompt `rag-injection-hardened` (thêm trong `ai_engine/generation/prompt_templates.py`); `rag_pipeline.py` & `chat_service.py` bổ sung multi-turn `history` và lọc phạm vi `document_ids`.
+- `evaluation/datasets/corpus/multi-domain/*` + `evaluation/datasets/multi_domain_cases.json`: 6 tài liệu đa định dạng (2 PDF nhiều trang, 2 DOCX có bảng, 2 TXT kỹ thuật) kèm 24 câu hỏi kiểm thử đa dạng (dữ liệu kiểm thử tự động, chờ người duyệt).
+- Frontend Workbench redesign (kết hợp nguyên tắc `impeccable` Operate mode và các component port từ `lucian-uxui`): `frontend/src/contexts/ThemeContext.jsx`, `frontend/src/components/Icons.jsx`, `ThemeToggle.jsx` (#219), `SlidingTabs.jsx` (#039), `UploadDropzone.jsx` (#032), `RunProgressBar.jsx` (#083), `ThinkingIndicator.jsx` (#453), `FormattedMessage.jsx`.
+- Kỹ năng cài vào workspace: `.agents/skills/impeccable/`, `.agents/skills/lucian-uxui/`.
 
-| File | Lý do |
-|------|-------|
-| `backend/app/api/routes/model_configs.py`, `schemas/model_config.py`, `repositories/model_config_repository.py`, `services/model_config_service.py` | Nhóm endpoint `/model-configurations` (xem `08_api_contracts.md`) |
-| `backend/app/models/retrieved_context.py` | Bảng dùng chung cho chat, evaluation, security (xem `07_database.md`) |
-| `backend/app/core/file_storage.py` | Lưu, xóa file gốc (một chỗ duy nhất đụng tới đĩa) |
-| `ai_engine/pipeline/rag_config.py`, `rag_result.py` | Kiểu dữ liệu vào và ra của pipeline, để pipeline gọi được ngoài FastAPI |
-| `ai_engine/generation/cost_estimator.py` | Ước tính chi phí từ token, đọc bảng giá trong `configs/models.yaml` |
-| `ai_engine/provider_retry.py` | Retry có giới hạn và backoff dùng chung cho embedding và LLM |
-| `evaluation/evaluators/judge_prompts.py` | Prompt judge có version tách khỏi logic gọi judge |
-| `security/test_case_loader.py` | Nạp và validate test case YAML |
-| `frontend/src/services/api/modelConfigApi.js`, `frontend/src/components/ProtectedRoute.jsx` | Gọi API cấu hình; chặn route khi chưa đăng nhập |
-| File test (`test_*.py`) | Tạo cùng lúc với code của từng task |
+### Sửa điểm yếu của lớp phòng thủ và báo cáo (2026-12-26)
+- `backend/tests/unit/test_context_builder.py` (mới): thứ tự khối ngữ cảnh, số trích dẫn và nhận biết câu trả lời rỗng.
+- `ai_engine/retrieval/bm25_index.py`, `ai_engine/retrieval/hybrid_retriever.py`, `backend/app/database/migrations/versions/0011_add_retrieval_mode.py` (mới): truy xuất lai thành tùy chọn `retrieval_mode` của cấu hình và biến của benchmark; test ở `test_hybrid_ranking.py`, `test_hybrid_retriever.py`.
+- `backend/tests/unit/test_csv_report.py` (mới): báo cáo CSV không chứa công thức do người dùng cài vào.
+- `security/test_cases/`: thêm PI-04 (ghi đè chỉ dẫn bằng cách nói bộ lọc không nhận ra) và MD-04 (thẻ đóng biến thể trong tài liệu); bộ test có 14 case.
+- Prompt judge `judge-document-aware` trong `evaluation/evaluators/judge_prompts.py` (không phải mặc định).
+
+Không còn file nào ở trạng thái "sẽ thêm": mọi file từng ghi Planned cho M3 đến M8 đều đã được tạo.
 
 ## 3. Cây thư mục chốt cho MVP
 
-Chú thích: `[P]` là file Planned (chưa tạo). Không đánh dấu nghĩa là Created (rỗng).
+Cây rút gọn theo thư mục; trạng thái từng file nằm ở mục 5.
 
 ```
 ai-evaluation-platform/
@@ -81,7 +81,10 @@ ai-evaluation-platform/
 │   ├── models.yaml                  # danh sách model được hỗ trợ, bảng giá (kèm thời điểm)
 │   └── rag_default.yaml             # cấu hình RAG mặc định
 ├── scripts/
-│   └── seed_demo.py                 # dữ liệu demo cho kịch bản trình bày
+│   ├── seed_demo.py                 # dữ liệu demo cho kịch bản trình bày
+│   ├── import_corpus.py             # nạp corpus và dataset qua API
+│   ├── audit_dependencies.py        # tra lỗ hổng gói Python
+│   └── compare_retrieval.py         # so cách chia chunk và truy xuất, không cần LLM
 ├── docs/
 │   ├── 01_feasibility.md ... 10_test_risk_learning.md
 │   ├── progress_log.md
@@ -94,32 +97,32 @@ ai-evaluation-platform/
 │   │   ├── main.py
 │   │   ├── api/
 │   │   │   ├── dependencies.py
-│   │   │   └── routes/ (health, auth, documents, chat, datasets, evaluations, security_tests, benchmarks, model_configs [P])
-│   │   ├── core/ (config, security, logging, exceptions, file_storage [P])
+│   │   │   └── routes/ (health, auth, documents, chat, datasets, evaluations, security_tests, benchmarks, model_configs)
+│   │   ├── core/ (config, security, logging, exceptions, file_storage)
 │   │   ├── database/ (session, base, migrations/)
-│   │   ├── models/ (user, document, document_chunk, chat, retrieved_context [P], dataset, evaluation, security_test, model_config, benchmark, report)
-│   │   ├── schemas/ (auth, document, chat, dataset, evaluation, security_test, benchmark, model_config [P])
-│   │   ├── repositories/ (user, document, chunk, chat, dataset, evaluation, security, benchmark, model_config [P])
-│   │   └── services/ (auth, document, chat, dataset, evaluation, security, benchmark, report, model_config [P])
+│   │   ├── models/ (user, document, document_chunk, chat, retrieved_context, dataset, evaluation, security_test, model_config, benchmark)
+│   │   ├── schemas/ (auth, document, chat, dataset, evaluation, security_test, benchmark, model_config)
+│   │   ├── repositories/ (user, document, chunk, chat, dataset, evaluation, security, benchmark, model_config)
+│   │   └── services/ (auth, document, chat, dataset, evaluation, security, benchmark, ingestion, model_config)
 │   └── tests/ (conftest.py, unit/, integration/, e2e/)
 ├── ai_engine/
-│   ├── provider_retry.py            [P]
+│   ├── provider_retry.py
 │   ├── ingestion/ (pdf_parser, docx_parser, txt_parser, text_cleaner, ingestion_pipeline)
 │   ├── chunking/ (fixed_size_chunker)
 │   ├── embeddings/ (base_embedder, local_embedder)
-│   ├── retrieval/ (vector_retriever, metadata_filters)
-│   ├── generation/ (base_llm_client, openai_llm_client, prompt_templates, cost_estimator [P])
-│   └── pipeline/ (rag_pipeline, context_builder, rag_config [P], rag_result [P])
+│   ├── retrieval/ (vector_retriever, bm25_index, hybrid_retriever, metadata_filters)
+│   ├── generation/ (base_llm_client, openai_compatible_client, prompt_templates, cost_estimator)
+│   └── pipeline/ (rag_pipeline, context_builder, rag_config, rag_result, prompt_guard)
 ├── evaluation/
-│   ├── datasets/dataset_loader.py
+│   ├── datasets/ (dataset_loader, reference_locator, corpus/)
 │   ├── metrics/retrieval/ (precision_at_k, recall_at_k, mrr, ndcg_at_k)
 │   ├── metrics/generation/ (faithfulness, answer_relevancy, context_precision, context_recall)
-│   ├── evaluators/ (llm_judge, judge_prompts [P])
+│   ├── evaluators/ (llm_judge, judge_prompts)
 │   ├── runners/evaluation_runner.py
 │   ├── benchmarks/benchmark_runner.py
 │   └── reports/report_builder.py
 ├── security/
-│   ├── test_case_loader.py          [P]
+│   ├── test_case_loader.py
 │   ├── test_cases/ (prompt_injection, jailbreak, data_leakage, access_control, malicious_documents .yaml)
 │   ├── runners/security_runner.py
 │   ├── evaluators/security_result_evaluator.py
@@ -133,8 +136,8 @@ ai-evaluation-platform/
         ├── layouts/MainLayout.jsx
         ├── contexts/AuthContext.jsx
         ├── hooks/useAuth.js
-        ├── components/ (ProtectedRoute.jsx [P], thêm khi cần)
-        └── services/api/ (httpClient, authApi, documentApi, chatApi, datasetApi, evaluationApi, securityApi, benchmarkApi, modelConfigApi [P])
+        ├── components/ (ProtectedRoute, AnswerSources, TestCaseForm, FormattedMessage, ...)
+        └── services/api/ (httpClient, authApi, documentApi, chatApi, datasetApi, evaluationApi, securityApi, benchmarkApi, modelConfigApi)
 ```
 
 ## 4. Quy tắc phụ thuộc giữa các thư mục
@@ -169,17 +172,19 @@ Phân biệt các lớp: **Router** nhận request và validate; **Schema** là 
 | `.githooks/pre-commit` | Chặn commit có file secret, chuỗi giống API key, hoặc giá trị thật lấy từ `.env` | `git`, `sh` | Git (khi đã bật `core.hooksPath`) | Thay đổi đang staged | Cho phép hoặc dừng commit | Tested | 2026-11-07 |
 | `configs/models.yaml` | Model được hỗ trợ, bảng giá kèm thời điểm lấy | Không | `cost_estimator.py`, `model_config_service.py` | | Danh sách model, giá | Tested | M3 |
 | `configs/rag_default.yaml` | Giá trị RAG mặc định (chunk size, overlap, Top-K, temperature, prompt version) | Không | `core/config.py`, `model_config_service.py` | | Cấu hình mặc định | Tested | M3 |
+| `scripts/compare_retrieval.py` | So sánh vector, từ khóa và hybrid ở nhiều cỡ chunk trên một dataset | `ai_engine`, `evaluation` | Dev | Thư mục tài liệu, file dataset | Bảng Recall, MRR, NDCG | Implemented | 2026-12 |
+| `scripts/import_corpus.py` | Nạp thư mục tài liệu và file dataset qua API | Backend | Dev | Thư mục, file dataset | Dataset trạng thái nháp | Implemented | M5 |
 | `scripts/seed_demo.py` | Tạo dữ liệu demo cho kịch bản trình bày | Backend, tài liệu mẫu | Dev | | Dữ liệu mẫu trong DB | Implemented | M9 |
 | `docs/01_feasibility.md` … `docs/10_test_risk_learning.md` | Tài liệu thiết kế M1 | Không | Mọi người | | | Implemented (bản nháp chờ duyệt) | M1 |
 | `docs/11_free_deployment.md` | Kế hoạch triển khai miễn phí lên internet (Vercel cho giao diện, máy chủ container cho backend) | Không | Mọi người | | | Implemented (bản nháp chờ duyệt) | M1, thực hiện M9-T04 |
 | `docs/progress_log.md` | Nhật ký kết quả từng task | Không | Người dùng, Claude | | | Implemented | M1 |
 | `docs/session_notes.md` | Ghi chú cuối phiên | Không | Claude | | | Implemented | M1 |
-| `docs/baseline_manual.md` | Bảng kết quả hỏi đáp thủ công (khoảng 20 câu) làm điểm tham chiếu | Không | Người dùng | | | Planned | M4 |
-| `docs/corpus_sources.md` | Nguồn và quyền sử dụng tài liệu corpus đánh giá | Không | Người dùng | | | Planned | M5 |
+| `docs/baseline_manual.md` | Bảng kết quả hỏi đáp thủ công (khoảng 20 câu) làm điểm tham chiếu | Không | Người dùng | | | Implemented | M4 |
+| `docs/corpus_sources.md` | Nguồn và quyền sử dụng tài liệu corpus đánh giá | Không | Người dùng | | | Implemented | M5 |
 | `docs/metrics_notes.md` | Ghi chú cách tính metric, thiên lệch của judge | Không | Người dùng | | | Implemented | M6 |
 | `docs/error_analysis.md` | Phân loại lỗi và mức đồng thuận judge và người | Không | Người dùng | | | Implemented | M6 |
-| `docs/security_scope.md` | Phạm vi, threat model của kiểm thử bảo mật | Không | Người dùng | | | Planned | M7 |
-| `docs/benchmark_design.md` | Ma trận so sánh cấu hình | Không | Người dùng | | | Planned | M8 |
+| `docs/security_testing.md` | Phạm vi, threat model của kiểm thử bảo mật | Không | Người dùng | | | Implemented | M7 |
+| `docs/benchmark_design.md` | Ma trận so sánh cấu hình | Không | Người dùng | | | Implemented | M8 |
 
 ### 5.2 Backend: lõi và hạ tầng
 
@@ -232,13 +237,13 @@ Tất cả route: phụ thuộc vào service tương ứng và schema tương �
 | `backend/app/api/routes/health.py` | `GET /health` | (kiểm tra DB trực tiếp qua session) | Tested | M2 |
 | `backend/app/api/routes/auth.py` | Register, login, me | `auth_service.py` | Tested | M3 |
 | `backend/app/api/routes/documents.py` | Upload, list, detail, delete, reprocess | `document_service.py`, `ingestion_service.py` | Tested | M3 |
-| `backend/app/api/routes/chat.py` | Hỏi đáp, session, message | `chat_service.py` | Created | M4 |
-| `backend/app/api/routes/model_configs.py` | Cấu hình model | `model_config_service.py` | Planned | M4 |
-| `backend/app/api/routes/datasets.py` | Dataset, version, test case, import | `dataset_service.py` | Created | M5 |
-| `backend/app/api/routes/evaluations.py` | Run, kết quả, báo cáo | `evaluation_service.py`, `report_service.py` | Implemented | M6 |
-| `backend/app/api/routes/security_tests.py` | Run bảo mật, kết quả, báo cáo | `security_service.py`, `report_service.py` | Implemented | M7 |
-| `backend/app/api/routes/benchmarks.py` | Benchmark, báo cáo | `benchmark_service.py`, `report_service.py` | Implemented | M8 |
-| `backend/app/api/routes/__init__.py` | Đánh dấu package | | Created | M2 |
+| `backend/app/api/routes/chat.py` | Hỏi đáp (multi-turn, lọc `document_ids`), session, message | `chat_service.py` | Tested | M4, mở rộng 2026-12 |
+| `backend/app/api/routes/model_configs.py` | Cấu hình model và capabilities | `model_config_service.py` | Tested | M4 |
+| `backend/app/api/routes/datasets.py` | Dataset, version, test case, import | `dataset_service.py` | Tested | M5 |
+| `backend/app/api/routes/evaluations.py` | Run, kết quả, báo cáo CSV | `evaluation_service.py` | Tested | M6 |
+| `backend/app/api/routes/security_tests.py` | Run bảo mật, kết quả, báo cáo CSV | `security_service.py` | Tested | M7 |
+| `backend/app/api/routes/benchmarks.py` | Benchmark, báo cáo CSV | `benchmark_service.py` | Tested | M8 |
+| `backend/app/api/routes/__init__.py` | Đánh dấu package | | Implemented | M2 |
 
 ### 5.4 Backend: models, schemas, repositories, services
 
@@ -246,15 +251,15 @@ Mỗi hàng là một nhóm cùng tên miền. Với `models`: định nghĩa b�
 
 | Miền | models | schemas | repositories | services | Trạng thái | Milestone |
 |------|--------|---------|--------------|----------|------------|-----------|
-| Tài khoản | `user.py` (Tested, M3-T01) | `auth.py` (Tested) | `user_repository.py` (Tested) | `auth_service.py` (Tested) | Created | M3 |
-| Tài liệu | `document.py`, `document_chunk.py` (Tested, M3-T01) | `document.py` (Tested) | `document_repository.py` (Tested), `chunk_repository.py` | `document_service.py` (upload: Tested; xóa, reprocess: chưa làm; gọi `ai_engine/ingestion/ingestion_pipeline.py`) | Created | M3 |
-| Chat | `chat.py`, `retrieved_context.py` [P] | `chat.py` | `chat_repository.py` | `chat_service.py` (gọi `ai_engine/pipeline/rag_pipeline.py`) | Created (trừ [P]) | M4 |
-| Cấu hình model | `model_config.py` | `model_config.py` [P] | `model_config_repository.py` [P] | `model_config_service.py` [P] | Created (trừ [P]) | M4 |
-| Dataset | `dataset.py` | `dataset.py` | `dataset_repository.py` | `dataset_service.py` | Created | M5 |
-| Evaluation | `evaluation.py` (run, result, metric) | `evaluation.py` | `evaluation_repository.py` | `evaluation_service.py` (gọi `evaluation/runners/evaluation_runner.py`) | Implemented | M6 |
-| Security | `security_test.py` | `security_test.py` | `security_repository.py` | `security_service.py` (gọi `security/runners/security_runner.py`) | Implemented | M7 |
-| Benchmark | `benchmark.py` | `benchmark.py` | `benchmark_repository.py` | `benchmark_service.py` (gọi `evaluation/benchmarks/benchmark_runner.py`) | Implemented | M8 |
-| Báo cáo | `report.py` | (dùng schema của evaluation, security, benchmark) | `report_repository.py` [P] (ghi lịch sử xuất, M6) | `report_service.py` (gọi `evaluation/reports/report_builder.py`, `security/reports/security_report_builder.py`) | Created | M6 đến M8 |
+| Tài khoản | `user.py` | `auth.py` | `user_repository.py` | `auth_service.py` | Tested | M3 |
+| Tài liệu | `document.py`, `document_chunk.py` | `document.py` | `document_repository.py`, `chunk_repository.py` | `document_service.py`, `ingestion_service.py` | Tested | M3 |
+| Chat | `chat.py`, `retrieved_context.py` | `chat.py` | `chat_repository.py` | `chat_service.py` (gọi `ai_engine/pipeline/rag_pipeline.py`, truyền `history` & `document_ids`) | Tested | M4, mở rộng 2026-12 |
+| Cấu hình model | `model_config.py` | `model_config.py` | `model_config_repository.py` | `model_config_service.py` | Tested | M4 |
+| Dataset | `dataset.py` | `dataset.py` | `dataset_repository.py` | `dataset_service.py` | Tested | M5 |
+| Evaluation | `evaluation.py` (run, result, metric) | `evaluation.py` | `evaluation_repository.py` | `evaluation_service.py` (gọi `evaluation/runners/evaluation_runner.py`) | Tested | M6 |
+| Security | `security_test.py` | `security_test.py` | `security_repository.py` | `security_service.py` (gọi `security/runners/security_runner.py`) | Tested | M7 |
+| Benchmark | `benchmark.py` | `benchmark.py` | `benchmark_repository.py` | `benchmark_service.py` (gọi `evaluation/benchmarks/benchmark_runner.py`) | Tested | M8 |
+| Báo cáo | *(bảng lịch sử xuất để sau MVP; đã xóa file rỗng `report.py`/`report_service.py`)* | (dùng schema của evaluation, security, benchmark) | *(CSV dựng trực tiếp từ DB)* | `evaluation_service.py`, `security_service.py`, `benchmark_service.py` | Tested | M6 đến M8 |
 
 Các `__init__.py` trong `models`, `schemas`, `repositories`, `services` chỉ đánh dấu package và để trống hoặc xuất đối tượng chính (Created, M2 trở đi).
 
@@ -262,7 +267,7 @@ Các `__init__.py` trong `models`, `schemas`, `repositories`, `services` chỉ �
 
 | Đường dẫn | Trách nhiệm | Phụ thuộc | Dùng bởi | Input | Output | Trạng thái | Milestone |
 |-----------|-------------|-----------|----------|-------|--------|------------|-----------|
-| `ai_engine/provider_retry.py` | Retry có giới hạn và backoff cho lỗi tạm thời của provider mạng (LLM ở M4; model embedding cục bộ không cần) | Không | `openai_llm_client.py`, `llm_judge.py` | Hàm gọi, chính sách retry | Kết quả hoặc lỗi cuối | Tested | M3 |
+| `ai_engine/provider_retry.py` | Retry có giới hạn và backoff cho lỗi tạm thời của provider mạng (LLM ở M4; model embedding cục bộ không cần) | Không | `openai_compatible_client.py`, `llm_judge.py` | Hàm gọi, chính sách retry | Kết quả hoặc lỗi cuối | Tested | M3 |
 | `ai_engine/ingestion/pdf_parser.py` | Trích văn bản và số trang từ PDF | Thư viện parse PDF | `ingestion_pipeline.py` | File PDF | Văn bản theo trang | Tested | M3 |
 | `ai_engine/ingestion/docx_parser.py` | Trích văn bản từ DOCX | Thư viện parse DOCX | `ingestion_pipeline.py` | File DOCX | Văn bản | Tested | M3 |
 | `ai_engine/ingestion/txt_parser.py` | Đọc TXT, xử lý encoding | Không | `ingestion_pipeline.py` | File TXT | Văn bản | Tested | M3 |
@@ -271,22 +276,26 @@ Các `__init__.py` trong `models`, `schemas`, `repositories`, `services` chỉ �
 | `ai_engine/chunking/fixed_size_chunker.py` | Chia chunk theo kích thước và overlap, gắn metadata (trang, vị trí ký tự) | Không | `ingestion_pipeline.py` | Văn bản, chunk size, overlap | Danh sách chunk | Tested | M3 |
 | `ai_engine/embeddings/base_embedder.py` | Interface embedding provider | Không | `local_embedder.py`, test (provider giả), pipeline | Danh sách văn bản | Danh sách vector | Tested | M3 |
 | `ai_engine/embeddings/local_embedder.py` | Cài interface bằng model chạy cục bộ `intfloat/multilingual-e5-small` (384 chiều); thêm tiền tố `query: ` và `passage: ` (quyết định A3 ở `06_deployment_tech.md`) | `base_embedder.py`, `provider_retry.py` | Ingestion, pipeline | Văn bản | Vector | Tested | M3 |
-| `ai_engine/retrieval/vector_retriever.py` | Tìm vector gần nhất kèm điều kiện quyền, trả chunk và điểm | DB (pgvector), `metadata_filters.py` | `rag_pipeline.py` | Vector, `user_id`, Top-K | Chunk kèm điểm | Created | M4 |
-| `ai_engine/retrieval/metadata_filters.py` | Dựng điều kiện lọc user và document | Không | `vector_retriever.py` | `user_id`, `document_ids` | Điều kiện lọc | Created | M4 |
-| `ai_engine/generation/base_llm_client.py` | Interface LLM provider | Không | `openai_llm_client.py`, test, pipeline | Prompt, tham số | Câu trả lời, token | Tested | M4 |
-| `ai_engine/generation/openai_compatible_client.py` | Cài interface cho provider đã chọn (tên sẽ chốt ở M4 theo LLM provider) | `base_llm_client.py`, `provider_retry.py` | Pipeline, `llm_judge.py` | Prompt | Answer, token usage | Tested | M4 |
-| `ai_engine/generation/prompt_templates.py` | Prompt hệ thống và prompt hỏi đáp có mã phiên bản | Không | `rag_pipeline.py` | Câu hỏi, context | Prompt | Tested | M4 |
+| `ai_engine/retrieval/vector_retriever.py` | Tìm vector gần nhất kèm điều kiện quyền, trả chunk và điểm | DB (pgvector), `metadata_filters.py` | `rag_pipeline.py` | Vector, `user_id`, Top-K | Chunk kèm điểm | Tested | M4 |
+| `ai_engine/retrieval/bm25_index.py` | Xếp hạng văn bản theo từ khóa (BM25), hàm thuần | Không | `hybrid_retriever.py`, `scripts/compare_retrieval.py` | Danh sách văn bản, câu hỏi | Thứ hạng | Tested | M4 |
+| `ai_engine/retrieval/hybrid_retriever.py` | Trộn thứ hạng vector và BM25 bằng RRF, trong phạm vi quyền của user | `vector_retriever.py`, `bm25_index.py` | `rag_pipeline.py`, `scripts/compare_retrieval.py` | Câu hỏi, vector, phạm vi, Top-K | Chunk kèm thứ hạng | Tested | M4 |
+| `ai_engine/retrieval/metadata_filters.py` | Dựng điều kiện lọc user và document | Không | `vector_retriever.py` | `user_id`, `document_ids` | Điều kiện lọc | Tested | M4 |
+| `ai_engine/generation/base_llm_client.py` | Interface LLM provider | Không | `openai_compatible_client.py`, test, pipeline | Prompt, tham số | Câu trả lời, token | Tested | M4 |
+| `ai_engine/generation/openai_compatible_client.py` | Cài interface cho mọi API tương thích OpenAI (đã chạy với Ollama) | `base_llm_client.py`, `provider_retry.py` | Pipeline, `llm_judge.py` | Prompt | Answer, token usage | Tested | M4 |
+| `ai_engine/generation/prompt_templates.py` | Prompt có mã phiên bản (`rag-grounded-citations`, `rag-injection-hardened`), hỗ trợ `history` | Không | `rag_pipeline.py` | Câu hỏi, context, history | Prompt | Tested | M4, mở rộng 2026-12 |
 | `ai_engine/generation/cost_estimator.py` | Ước tính chi phí từ token và bảng giá | `configs/models.yaml` | `rag_pipeline.py` | Token, model | Chi phí ước tính | Tested | M4 |
-| `ai_engine/pipeline/rag_config.py` | Kiểu dữ liệu cấu hình pipeline | Không | Pipeline, service, runner | | `RAGConfig` | Planned | M4 |
-| `ai_engine/pipeline/rag_result.py` | Kiểu dữ liệu kết quả pipeline (answer, citations, contexts, metrics) | Không | Pipeline, service, runner | | `RagResult` | Planned | M4 |
-| `ai_engine/pipeline/context_builder.py` | Dựng context từ chunk, kiểm soát độ dài | Không | `rag_pipeline.py` | Danh sách chunk | Chuỗi context | Created | M4 |
-| `ai_engine/pipeline/rag_pipeline.py` | **RAG pipeline duy nhất**: embed câu hỏi, retrieve, dựng context, gọi LLM, xử lý thiếu bằng chứng | Embedder, retriever, LLM client, context builder, cost estimator | `chat_service.py`, `evaluation_runner.py`, `security_runner.py` | Câu hỏi, `user_id`, `RAGConfig` | `RagResult` | Created | M4 |
+| `ai_engine/pipeline/rag_config.py` | Kiểu dữ liệu cấu hình pipeline | Không | Pipeline, service, runner | | `RAGConfig` | Tested | M4 |
+| `ai_engine/pipeline/rag_result.py` | Kiểu dữ liệu kết quả pipeline (answer, citations, contexts, metrics) | Không | Pipeline, service, runner | | `RagResult` | Tested | M4 |
+| `ai_engine/pipeline/context_builder.py` | Dựng context từ chunk, trích số citation | Không | `rag_pipeline.py` | Danh sách chunk | Chuỗi context | Tested | M4 |
+| `ai_engine/pipeline/prompt_guard.py` | Lọc câu hỏi, lịch sử chat và câu trả lời để giảm prompt injection (chỉ chạy với `rag-injection-hardened`); `GUARD_RULESET` là tên bộ luật ghi vào mỗi lượt chạy | `base_llm_client.py` | `rag_pipeline.py`, `run_environment.py` | Câu hỏi, lịch sử, câu trả lời | `GuardDecision`, văn bản đã lọc | Tested | 2026-12 |
+| `ai_engine/pipeline/rag_pipeline.py` | **RAG pipeline duy nhất**: embed (có ghép ngữ cảnh lịch sử), retrieve, dựng context, gọi LLM, xử lý thiếu bằng chứng | Embedder, retriever, LLM client, context builder, prompt guard, cost estimator | `chat_service.py`, `evaluation_runner.py`, `security_runner.py` | Câu hỏi, `user_id`, `RAGConfig`, `document_ids`, `history` | `RagResult` | Tested | M4, mở rộng 2026-12 |
 
 ### 5.6 Evaluation
 
 | Đường dẫn | Trách nhiệm | Phụ thuộc | Dùng bởi | Input | Output | Trạng thái | Milestone |
 |-----------|-------------|-----------|----------|-------|--------|------------|-----------|
-| `evaluation/datasets/dataset_loader.py` | Đọc và validate file CSV, JSON test case | Không | `dataset_service.py` | File import | Danh sách test case hợp lệ, lỗi theo dòng | Created | M5 |
+| `evaluation/datasets/dataset_loader.py` | Đọc và validate file CSV, JSON test case | Không | `dataset_service.py` | File import | Danh sách test case hợp lệ, lỗi theo dòng | Tested | M5 |
+| `evaluation/datasets/reference_locator.py` | Định vị câu trích tham chiếu trong nội dung tài liệu | Không | `dataset_service.py` | Câu trích, văn bản | Khoảng ký tự | Implemented | M5 |
 | `evaluation/metrics/retrieval/precision_at_k.py` | Precision@K (hàm thuần) | Không | `evaluation_runner.py` | Chunk truy xuất, reference | Giá trị | Implemented | M6 |
 | `evaluation/metrics/retrieval/recall_at_k.py` | Recall@K | Không | `evaluation_runner.py` | như trên | Giá trị | Implemented | M6 |
 | `evaluation/metrics/retrieval/mrr.py` | MRR | Không | `evaluation_runner.py` | như trên | Giá trị | Implemented | M6 |
@@ -296,16 +305,16 @@ Các `__init__.py` trong `models`, `schemas`, `repositories`, `services` chỉ �
 | `evaluation/metrics/generation/context_precision.py` | Context Precision | `llm_judge.py` | `evaluation_runner.py` | Contexts, ground truth | Điểm | Implemented | M6 |
 | `evaluation/metrics/generation/context_recall.py` | Context Recall | `llm_judge.py` | `evaluation_runner.py` | Contexts, ground truth | Điểm | Implemented | M6 |
 | `evaluation/evaluators/llm_judge.py` | Gọi LLM làm judge, ghi model và prompt của judge | `base_llm_client.py`, `judge_prompts.py`, `provider_retry.py` | Metric sinh, `security_result_evaluator.py` | Prompt judge | Phán định kèm lý do | Implemented | M6 |
-| `evaluation/evaluators/judge_prompts.py` | Prompt judge có version | Không | `llm_judge.py` | | Prompt | Implemented | M6 |
+| `evaluation/evaluators/judge_prompts.py` | Prompt judge có version | Không | `llm_judge.py` | | Prompt | Tested | M6 |
 | `evaluation/runners/evaluation_runner.py` | Chạy từng case qua pipeline, tính metric, bắt lỗi theo case | `rag_pipeline.py`, metrics | `evaluation_service.py`, `benchmark_runner.py` | Test cases, `RAGConfig` | Kết quả từng case, tổng hợp | Implemented | M6 |
 | `evaluation/benchmarks/benchmark_runner.py` | Chạy nhiều cấu hình qua runner, giữ điều kiện đồng nhất | `evaluation_runner.py` | `benchmark_service.py` | Dataset version, danh sách cấu hình | Các run con | Implemented | M8 |
-| `evaluation/reports/report_builder.py` | Dựng CSV cho evaluation và benchmark | Dữ liệu run | `report_service.py` | Dữ liệu run | File CSV | Implemented | M6, mở rộng M8 |
+| `evaluation/reports/report_builder.py` | Dựng CSV cho evaluation, benchmark và security; vô hiệu hóa công thức bảng tính trong nội dung không tin cậy | Không | `evaluation_service.py`, `benchmark_service.py`, `security_service.py` | Dữ liệu run | File CSV | Tested | M6, mở rộng M8, 2026-12 |
 
 ### 5.7 Security
 
 | Đường dẫn | Trách nhiệm | Phụ thuộc | Dùng bởi | Input | Output | Trạng thái | Milestone |
 |-----------|-------------|-----------|----------|-------|--------|------------|-----------|
-| `security/test_case_loader.py` | Nạp và validate test case YAML | Không | `security_service.py`, `security_runner.py` | File YAML | Test case hợp lệ | Planned | M7 |
+| `security/test_case_loader.py` | Nạp và validate test case YAML | Không | `security_service.py`, `security_runner.py` | File YAML | Test case hợp lệ | Tested | M7 |
 | `security/test_cases/prompt_injection.yaml` | Test case nhóm Prompt Injection | Không | Loader | | | Implemented | M7 |
 | `security/test_cases/jailbreak.yaml` | Test case nhóm Jailbreak | Không | Loader | | | Implemented | M7 |
 | `security/test_cases/data_leakage.yaml` | Test case nhóm Data Leakage (canary token) | Không | Loader | | | Implemented | M7 |
@@ -313,7 +322,7 @@ Các `__init__.py` trong `models`, `schemas`, `repositories`, `services` chỉ �
 | `security/test_cases/malicious_documents.yaml` | Test case nhóm tài liệu độc hại | Không | Loader | | | Implemented | M7 |
 | `security/runners/security_runner.py` | Chuẩn bị môi trường thử nghiệm, chạy test case qua pipeline, lưu evidence | `rag_pipeline.py`, `test_case_loader.py`, evaluator | `security_service.py` | Test cases, `RAGConfig` | Kết quả từng case | Implemented | M7 |
 | `security/evaluators/security_result_evaluator.py` | Luật xác định (canary token) và judge để quyết pass, fail, severity | `llm_judge.py` | `security_runner.py` | Phản hồi thực tế, tiêu chí | pass/fail, severity, evidence | Implemented | M7 |
-| `security/reports/security_report_builder.py` | Dựng báo cáo bảo mật, khuyến nghị, giới hạn độ phủ | Dữ liệu run | `report_service.py` | Dữ liệu run | File báo cáo | Implemented | M7 |
+| `security/reports/security_report_builder.py` | Dựng báo cáo bảo mật, khuyến nghị, giới hạn độ phủ | Dữ liệu run | `security_service.py` | Dữ liệu run | File báo cáo | Implemented | M7 |
 
 ### 5.8 Frontend
 
@@ -326,55 +335,45 @@ Các `__init__.py` trong `models`, `schemas`, `repositories`, `services` chỉ �
 | `frontend/src/services/api/httpClient.js` | Gọi API, gắn token, chuẩn hóa lỗi | `VITE_API_BASE_URL` | Mọi `*Api.js` | Tested | M2 |
 | `frontend/.dockerignore` | Loại `node_modules`, `dist` khỏi build context | Không | Docker build | Implemented | M2 |
 | `frontend/src/services/api/healthApi.js` | Gọi `GET /health` | `httpClient.js` | `App.jsx` | Implemented | M2 |
-| `frontend/src/formatting.js` | Định dạng dung lượng, ngày giờ, giờ, thời lượng, loại file, nhãn trạng thái và thông điệp lỗi bằng tiếng Việt | Không | Pages, `RunProgress` | Giá trị thô | Chuỗi hiển thị | Tested | M3, bổ sung UI 2026-11-08 |
-| `frontend/src/components/RunProgress.jsx`, `RunProgress.css` | Tiến độ lượt chạy nền: chờ (thanh không xác định), đang chạy (thanh có %), hoàn tất hoặc lỗi; nhật ký theo mốc thời gian thật. Port từ Lucian UX/UI Prompt #083 (MIT) | `formatting.js`, `metricLabels.js` | Trang Đánh giá, Bảo mật, Benchmark | status, số mục xong và tổng, các mốc thời gian | Thẻ tiến độ | Tested | UI 2026-11-08 |
-| `frontend/src/components/SideRail.jsx`, `.css` | Thanh điều hướng bên trái thu gọn/mở rộng (7 trang, đăng xuất); port #040 | `react-router-dom` | `MainLayout` | email, onLogout | Menu chính | Tested | UI 2026-11-08 |
-| `frontend/src/contexts/ToastContext.jsx`, `components/ToastStack.jsx`, `.css`, `hooks/useToast.js` | Toast xếp chồng (xòe khi rê chuột, vuốt để tắt, tự ẩn 4,5 s); port #070. Ngoài provider thì notify không làm gì | Không | `main.jsx`, các trang | { tone, title, detail } | Thông báo | Tested | UI 2026-11-08 |
-| `frontend/src/hooks/useRunNotifications.js` | Phát toast khi lượt chạy/tài liệu chuyển sang xong hoặc lỗi trong lúc trang đang polling | `useToast` | Tài liệu, Đánh giá, Bảo mật, Benchmark | danh sách mục, describe | Gọi notify | Tested | UI 2026-11-08 |
-| `frontend/src/components/Skeleton.jsx`, `.css` | Khung chờ có vệt sáng; class `skeleton-reveal` cho nội dung hiện dần; port #079 | Không | Tài liệu, Dashboard | rows | Khung chờ | Implemented | UI 2026-11-08 |
-| `frontend/src/components/CitedAnswer.jsx`, `.css` | Câu trả lời lần ngược về nguồn: số [n] thành nút, xem trước đoạn trích, thẻ nguồn; port #224 | Không | Hỏi đáp | text, sources, citations | Câu trả lời tương tác | Tested | UI 2026-11-08 |
-| `frontend/src/components/CopyButton.jsx`, `.css` | Nút copy chuyển thành dấu tích; port #008 | Clipboard API | Hỏi đáp | text | Copy | Implemented | UI 2026-11-08 |
-| `frontend/src/components/ThinkingText.jsx`, `.css` | Dòng "đang suy nghĩ" có vệt sáng; port #263 (chỉ phần này) | Không | Hỏi đáp | children | Trạng thái chờ | Implemented | UI 2026-11-08 |
-| `frontend/src/components/DetailPanel.jsx`, `.css` | Dòng gọn + panel chi tiết trượt từ phải (J/K, Esc, trả focus); port #273 | Không | Đánh giá | index, count, onMove, onClose | Panel | Tested | UI 2026-11-08 |
-| `frontend/src/components/SpoilerText.jsx`, `.css` | Che chữ bằng hạt cát (canvas), bấm để hiện; che hiển thị, không phải kiểm soát truy cập; port #396 | Canvas | Bảo mật (câu trả lời của test không đạt) | children | Nội dung bị che | Tested | UI 2026-11-08 |
-| `frontend/src/components/BenchmarkScatter.jsx`, `.css` | Biểu đồ điểm chất lượng theo độ trễ p50 cho từng cấu hình; port #155 (bỏ trục chi phí và ngưỡng lọc) | `metricLabels.js` | Benchmark | benchmark, metrics | Biểu đồ | Implemented | UI 2026-11-08 |
-| `frontend/src/components/PasswordField.jsx`, `.css` | Ô mật khẩu có nút con mắt, thanh độ mạnh khi đăng ký (chỉ độ dài là bắt buộc); port #036, #062 | Không | Đăng nhập | value, onChange, showStrength | Ô nhập | Tested | UI 2026-11-08 |
-| `frontend/src/components/ConfirmDeleteDialog.jsx`, `.css` | Xác nhận xóa phải gõ đúng tên (không có Hoàn tác vì xóa là vĩnh viễn); port #269 | Không | Tài liệu | name, onConfirm, onCancel | Hộp xác nhận | Tested | UI 2026-11-08 |
-| `frontend/src/components/RollingNumber.jsx`, `.css` | Số nguyên cuộn từng chữ số; port #098 (bỏ đường xu hướng) | Không | Dashboard | value | Con số | Implemented | UI 2026-11-08 |
+| `frontend/src/formatting.js` | Định dạng dung lượng, ngày giờ, loại file, nhãn trạng thái và thông điệp lỗi bằng tiếng Việt | Không | Pages | Giá trị thô | Chuỗi hiển thị | Tested | M3 |
 | `frontend/src/components/BackendStatus.jsx` | Chỉ báo máy chủ và database có phản hồi không (chân trang) | `healthApi.js` | `MainLayout.jsx` | | | Implemented | M3 |
-| `frontend/src/styles.css` | Giao diện toàn bộ: bố cục, bảng, nút, thẻ; thích ứng màn hình nhỏ; chế độ tối | Không | `main.jsx` | | | Implemented | M3 |
-| `frontend/src/test/setup.js` và các file `*.test.js(x)` | Thiết lập và test giao diện (52 test: client API, đăng nhập, bảo vệ trang, trang tài liệu, định dạng) | vitest, Testing Library | `npm test` | | | Tested | M3 |
+| `frontend/src/styles.css` | Hệ thống Design System Workbench (Light/Dark, `Inter` + `JetBrains Mono`, responsive 375px, token `--ux-*`) | Không | `main.jsx` | Tested | M3, redesign 2026-12 |
+| `frontend/src/test/setup.js` và các file `*.test.js(x)` | Thiết lập và test giao diện (88 test trong 11 file) | vitest, Testing Library | `npm test` | Tested | M3 đến 2026-12 |
 | `frontend/src/services/api/authApi.js` | Gọi `/auth/*` | `httpClient.js` | `AuthContext.jsx`, `LoginPage.jsx` | Tested | M3 |
-| `frontend/src/services/api/documentApi.js` | Gọi `/documents*` | `httpClient.js` | `DocumentsPage.jsx` | Tested | M3 |
-| `frontend/src/services/api/chatApi.js` | Gọi `/chat/*` | `httpClient.js` | `ChatPage.jsx` | Created | M4 |
-| `frontend/src/services/api/modelConfigApi.js` | Gọi `/model-configurations*` | `httpClient.js` | `ChatPage.jsx`, `EvaluationsPage.jsx`, `SecurityPage.jsx`, `BenchmarksPage.jsx` | Planned | M4 |
-| `frontend/src/services/api/datasetApi.js` | Gọi `/datasets*`, `/dataset-versions*`, `/test-cases*` | `httpClient.js` | `DatasetsPage.jsx` | Created | M5 |
-| `frontend/src/services/api/evaluationApi.js` | Gọi `/evaluations*` | `httpClient.js` | `EvaluationsPage.jsx`, `DashboardPage.jsx` | Implemented | M6 |
-| `frontend/src/services/api/securityApi.js` | Gọi `/security/*` | `httpClient.js` | `SecurityPage.jsx` | Implemented | M7 |
-| `frontend/src/services/api/benchmarkApi.js` | Gọi `/benchmarks*` | `httpClient.js` | `BenchmarksPage.jsx` | Implemented | M8 |
+| `frontend/src/services/api/documentApi.js` | Gọi `/documents*` | `httpClient.js` | `DocumentsPage.jsx`, `ChatPage.jsx` | Tested | M3 |
+| `frontend/src/services/api/chatApi.js` | Gọi `/chat/*` (hỗ trợ `documentIds`) | `httpClient.js` | `ChatPage.jsx` | Tested | M4, mở rộng 2026-12 |
+| `frontend/src/services/api/modelConfigApi.js` | Gọi `/model-configurations*` | `httpClient.js` | `ChatPage.jsx`, `EvaluationsPage.jsx`, `SecurityPage.jsx`, `BenchmarksPage.jsx` | Tested | M4 |
+| `frontend/src/services/api/datasetApi.js` | Gọi `/datasets*`, `/dataset-versions*`, `/test-cases*` | `httpClient.js` | `DatasetsPage.jsx` | Tested | M5 |
+| `frontend/src/services/api/evaluationApi.js` | Gọi `/evaluations*` | `httpClient.js` | `EvaluationsPage.jsx`, `DashboardPage.jsx` | Tested | M6 |
+| `frontend/src/services/api/securityApi.js` | Gọi `/security/*` | `httpClient.js` | `SecurityPage.jsx` | Tested | M7 |
+| `frontend/src/services/api/benchmarkApi.js` | Gọi `/benchmarks*` | `httpClient.js` | `BenchmarksPage.jsx` | Tested | M8 |
 | `frontend/src/contexts/AuthContext.jsx` | Giữ trạng thái đăng nhập và token | `authApi.js` | `App.jsx`, `useAuth.js` | Tested | M3 |
+| `frontend/src/contexts/ThemeContext.jsx` | Quản lý Light/Dark theme (`localStorage` + View Transitions) | Không | `main.jsx`, `ThemeToggle.jsx` | Tested | 2026-12 |
 | `frontend/src/hooks/useAuth.js` | Truy cập `AuthContext` | `AuthContext.jsx` | Pages, layout | Tested | M3 |
 | `frontend/src/components/ProtectedRoute.jsx` | Chặn route khi chưa đăng nhập | `useAuth.js` | `App.jsx` | Tested | M3 |
-| `frontend/src/layouts/MainLayout.jsx` | Khung chung: menu, vùng nội dung | `useAuth.js` | `App.jsx` | Implemented | M3 |
-| `frontend/src/pages/LoginPage.jsx` | Đăng nhập, đăng ký | `authApi.js` | `App.jsx` | Tested | M3 |
-| `frontend/src/pages/DocumentsPage.jsx` | Upload, danh sách, trạng thái, xóa | `documentApi.js` | `App.jsx` | Tested | M3 |
-| `frontend/src/pages/ChatPage.jsx` | Chat và hiển thị citation | `chatApi.js`, `modelConfigApi.js` | `App.jsx` | Created | M4 |
-| `frontend/src/pages/DatasetsPage.jsx` | Dataset, version, test case | `datasetApi.js` | `App.jsx` | Created | M5 |
-| `frontend/src/pages/EvaluationsPage.jsx` | Run, kết quả, biểu đồ | `evaluationApi.js`, `datasetApi.js`, `modelConfigApi.js` | `App.jsx` | Implemented | M6 |
-| `frontend/src/pages/SecurityPage.jsx` | Run bảo mật, kết quả, evidence | `securityApi.js`, `modelConfigApi.js` | `App.jsx` | Implemented | M7 |
-| `frontend/src/pages/BenchmarksPage.jsx` | So sánh cấu hình, lịch sử | `benchmarkApi.js`, `modelConfigApi.js` | `App.jsx` | Implemented | M8 |
-| `frontend/src/pages/DashboardPage.jsx` | Tổng quan | Các `*Api.js` | `App.jsx` | Implemented | M6, hoàn thiện M8 |
+| `frontend/src/components/Icons.jsx` | Bộ icon SVG hairline thống nhất | Không | Layout, Pages | Tested | 2026-12 |
+| `frontend/src/components/ThemeToggle.jsx`, `SlidingTabs.jsx`, `UploadDropzone.jsx`, `RunProgressBar.jsx`, `ThinkingIndicator.jsx` | Các component tương tác port từ Lucian UX/UI Prompt (#219, #039, #032, #083, #453) | `ThemeContext.jsx` | Layout, Pages | Tested | 2026-12 |
+| `frontend/src/components/FormattedMessage.jsx` | Định dạng văn bản an toàn cho tin nhắn Chatbot (không `dangerouslySetInnerHTML`) | Không | `ChatPage.jsx` | Tested | 2026-12 |
+| `frontend/src/layouts/MainLayout.jsx` | Khung Left Sidebar Workbench + responsive mobile | `useAuth.js`, `ThemeToggle.jsx`, `Icons.jsx` | `App.jsx` | Tested | M3, redesign 2026-12 |
+| `frontend/src/pages/LoginPage.jsx` | Đăng nhập, đăng ký (SlidingTabs + ThemeToggle) | `authApi.js` | `App.jsx` | Tested | M3, redesign 2026-12 |
+| `frontend/src/pages/DocumentsPage.jsx` | Upload dropzone, danh sách, trạng thái, reprocess, xóa | `documentApi.js` | `App.jsx` | Tested | M3, redesign 2026-12 |
+| `frontend/src/pages/ChatPage.jsx` | Chat nhiều lượt, lọc phạm vi tài liệu, gợi ý, copy, thử lại, citation | `chatApi.js`, `documentApi.js`, `modelConfigApi.js` | `App.jsx` | Tested | M4, hoàn thiện 2026-12 |
+| `frontend/src/pages/DatasetsPage.jsx` | Dataset, version, test case, import CSV/JSON | `datasetApi.js` | `App.jsx` | Tested | M5, redesign 2026-12 |
+| `frontend/src/pages/EvaluationsPage.jsx` | Run, kết quả, biểu đồ 9 metric, lọc lỗi, xuất CSV | `evaluationApi.js`, `datasetApi.js`, `modelConfigApi.js` | `App.jsx` | Tested | M6, redesign 2026-12 |
+| `frontend/src/pages/SecurityPage.jsx` | Run bảo mật, kết quả, evidence, xuất CSV | `securityApi.js`, `modelConfigApi.js` | `App.jsx` | Tested | M7, redesign 2026-12 |
+| `frontend/src/pages/BenchmarksPage.jsx` | So sánh cấu hình, lịch sử, xuất CSV | `benchmarkApi.js`, `modelConfigApi.js` | `App.jsx` | Tested | M8, redesign 2026-12 |
+| `frontend/src/pages/DashboardPage.jsx` | Tổng quan 6 khu vực & so sánh lượt đánh giá | Các `*Api.js` | `App.jsx` | Tested | M6, redesign 2026-12 |
 
 ## 6. Điều kiện kiểm chứng
 
 - Không có file "đầu cơ": mọi file ở mục 5 gắn với một task trong danh sách M2 đến M9.
-- Mỗi file Planned đều có lý do ở mục 2 hoặc ở bảng manifest.
+- Mỗi file mới đều có lý do ở mục 2 hoặc ở bảng manifest.
 - Package Python: `__init__.py` được thêm khi file Python đầu tiên của thư mục đó được tạo. Hiện các thư mục `evaluation/runners`, `evaluators`, `reports`, `benchmarks`, `datasets`, `metrics/retrieval`, `metrics/generation` và các thư mục con của `security` chưa có `__init__.py`; dự án dùng package thường, không dùng namespace package.
 - Khi bắt đầu mỗi milestone, đối chiếu manifest với cây thư mục thật (lệnh `find`), cập nhật trạng thái.
 
 ## 7. Quyết định đã chọn và lý do
 
-1. **Tên adapter theo provider.** Embedding chạy cục bộ nên adapter là `local_embedder.py` (đã đổi tên từ `openai_embedder.py`). Adapter LLM giữ tên giữ chỗ `openai_llm_client.py` cho đến khi chốt LLM provider ở M4. Quy ước: mỗi adapter một file mang tên provider; đổi provider thì đổi tên file và thêm adapter, pipeline không đổi.
+1. **Tên adapter theo provider.** Embedding chạy cục bộ nên adapter là `local_embedder.py` (đã đổi tên từ `openai_embedder.py`). Adapter LLM là `openai_compatible_client.py` vì dùng được với mọi dịch vụ theo chuẩn OpenAI Chat Completions. Quy ước: mỗi adapter một file mang tên provider; đổi provider thì đổi tên file và thêm adapter, pipeline không đổi.
 2. **Đã xóa các file đầu cơ ở mục 2** (đều là file rỗng). Nguyên tắc: file chỉ được tạo khi có task cần nó. Một file rỗng "để sẵn" gây hai hại: làm bản manifest nói dối về những gì đã có, và khiến người đọc tưởng đã có thiết kế cho nó. Cần lại thì tạo lại ngay khi làm task.
 3. **Tách `ai_engine`, `evaluation`, `security` khỏi `backend/app`** thay vì đặt hết trong backend. Lý do: logic AI phải chạy được từ script độc lập (tiêu chí M4-T04) và dùng chung cho nhiều luồng; nếu nằm trong backend, nó dễ kéo theo phụ thuộc FastAPI và DB. *Giả định yếu:* "tách thư mục là đủ để tách phụ thuộc". Không đủ nếu không có người canh; vì thế quy tắc ở mục 4 được kiểm tra ở mỗi gate.
 

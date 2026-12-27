@@ -18,7 +18,102 @@ Mã task theo danh sách task: `M<milestone>-T<số>` (ví dụ M1-T01).
 
 ---
 
+### INTEGRATE | Gộp hai bản giao diện vào `main` | 2026-12-27
+- Trạng thái: Hoàn thành.
+- Đã làm gì: gộp `feature/chat-hardening` vào `main` đang có `feature/ui-shell`. Giữ giao diện workbench vì có chọn tài liệu khi chat, sáng/tối và truy xuất hybrid; bỏ các component của `ui-shell` không còn trang nào dùng. Nhật ký giữ nội dung của cả hai nhánh.
+- Chưa mang sang: toast, biểu đồ phân tán benchmark, hiện/ẩn mật khẩu, hộp xác nhận xóa phải gõ tên.
+
+### ANSWERS | Sửa câu trả lời rỗng, đọc nhầm số và câu hỏi mâu thuẫn | 2026-12-27
+- Trạng thái: Hoàn thành, chờ user duyệt. Tổng thể chưa cải thiện một cách chắc chắn.
+- Đã làm gì:
+  - `context_builder.py`: các chunk liền nhau của cùng tài liệu được đưa cho LLM theo thứ tự bài gốc, bỏ phần chồng lặp; số trích dẫn không đổi. Ghi `context_layout` vào `environment` của mỗi lượt chạy.
+  - `rag_pipeline.py`: câu trả lời chỉ có số trích dẫn được hỏi lại đúng một lần; token cộng cả hai lần gọi.
+  - Đánh giá: nhãn mới `empty_answer`, và `behavior_correct` không còn tính câu trả lời rỗng là đúng.
+  - Dataset: câu "Tàu nào lần đầu đáp xuống Sao Hỏa" ghi cả hai mốc mâu thuẫn trong tài liệu.
+- Đã kiểm tra thế nào (kết quả thật): backend unit 302 pass, 5 skipped; integration 222 pass; giao diện 89 pass.
+- Đã thử và bỏ: nhắc model "kiểm tra đúng đối tượng" (không sửa được câu nào trong 5 câu thử); bắt model chép câu trích trước khi trả lời (sửa được câu nhiệt hạch nhưng gây từ chối nhầm ở câu khác).
+- Kết quả đo lại (AI chấm mù): vector 75/98 (trước 73), hybrid 78/97 (trước 80/98), prompt cứng hóa 72/98 (trước 63). Câu trả lời rỗng: từ 6 còn 0. Bảo mật: 11/14 và 12/14, không đổi. Chi tiết: `docs/error_analysis.md` Phần D, `docs/security_testing.md` mục 5.7.
+- Lỗi gặp phải: 1 câu của lượt hybrid bị timeout lúc máy chậm.
+- Học được gì: sửa đúng vài câu cụ thể không có nghĩa là tổng thể tốt hơn; lợi thế của hybrid về câu trả lời không lặp lại rõ ràng ở lần đo thứ hai.
+- Còn lại: câu "Sao Mộc cần nặng gấp bao nhiêu lần" vẫn sai; số liệu mâu thuẫn vẫn chỉ được nêu một.
+- Việc tiếp theo (chờ user duyệt): so sánh trên bộ nhiều chủ đề, thử model trả lời lớn hơn.
+
+### HYBRID | Truy xuất lai thành tùy chọn và baseline 98 câu | 2026-12-27
+- Trạng thái: Hoàn thành, chờ user duyệt.
+- Đã làm gì: thêm `retrieval_mode` (`vector` mặc định, `hybrid`) vào cấu hình, pipeline, benchmark, giao diện; migration `0011`; chạy baseline và so sánh truy xuất, prompt trên 98 câu.
+- File mới: `ai_engine/retrieval/bm25_index.py`, `ai_engine/retrieval/hybrid_retriever.py`, `backend/app/database/migrations/versions/0011_add_retrieval_mode.py`, `backend/tests/unit/test_hybrid_ranking.py`, `backend/tests/integration/test_hybrid_retriever.py`.
+- Đã kiểm tra thế nào (kết quả thật): backend unit 294 pass, 5 skipped; integration 219 pass; giao diện 89 pass; migration xuống rồi lên sạch trên DB test, `alembic check` không lệch.
+- Kết quả đo: nội dung đúng (AI chấm mù) 73/98 với vector, 80/98 với hybrid, 63/98 với prompt cứng hóa. Chi tiết và giới hạn: `docs/error_analysis.md` Phần C.
+- Lỗi gặp phải: benchmark `fbb7c0dc` hỏng vì máy ngủ rồi được khởi động lại; đã chạy lại từ đầu.
+- Học được gì: `behavior_correct` không phát hiện câu trả lời sai số hoặc rỗng; phải đọc nội dung.
+- Việc tiếp theo (chờ user duyệt): quyết định đổi mặc định sang hybrid; người chấm lại một phần; sửa câu "tàu đầu tiên đáp xuống Sao Hỏa".
+
+### MEASURE | Đo lại bảo mật, rà dataset Hệ Mặt Trời, so sánh truy xuất | 2026-12-26 đến 2026-12-27
+- Trạng thái: Hoàn thành; benchmark `fbb7c0dc` hỏng do máy khởi động lại, số liệu baseline ở mục HYBRID phía trên.
+- Đã làm gì:
+  - Chạy 4 lượt bảo mật × 14 test: xem `docs/security_testing.md` mục 5.6. PI-04 thủng ở prompt cứng hóa.
+  - Rà 98 câu Hệ Mặt Trời: bổ sung các đoạn cùng chứng minh một ý, sửa câu Valles Marineris (hai bài mâu thuẫn), đổi loại 3 câu. AI duyệt theo ủy quyền của user.
+  - Thêm nhãn `fact` cho câu trích (metric, import, API, form) và `scripts/compare_retrieval.py`.
+- Đã kiểm tra thế nào (kết quả thật): backend unit 288 pass, integration 210 pass, thêm 1 test import/sao chép `fact` pass; giao diện 88 pass.
+- Lỗi gặp phải: máy vào Modern Standby gần như cả đêm nên phép đo bị đứng; cổng 8000 do dự án khác giữ nên backend chạy ở 8010.
+- Việc tiếp theo: đọc kết quả baseline; quyết định có đưa truy xuất hybrid vào sản phẩm không.
+
+### HARDENING | Sửa điểm yếu của bộ lọc injection, báo cáo CSV và tài liệu | 2026-12-26
+- Trạng thái: Hoàn thành; đã đo lại với LLM thật ở mục MEASURE phía trên.
+- Đã làm gì:
+  - Viết lại `prompt_guard.py` theo nguyên tắc chỉ chặn mệnh lệnh; lọc cả lịch sử chat; bỏ ảnh ngoài khỏi câu trả lời; không coi câu từ chối chuẩn là rò rỉ.
+  - Escape mọi biến thể của thẻ dữ liệu và tên file trong prompt. Văn bản system prompt không đổi.
+  - Câu trả lời một phần có trích dẫn không còn bị xếp thành từ chối (ảnh hưởng cả prompt mặc định).
+  - Báo cáo CSV vô hiệu hóa công thức bảng tính (CSV injection).
+  - Thêm prompt judge `judge-document-aware` (không phải mặc định); danh sách phiên bản judge chỉ còn khai báo một chỗ.
+  - Thêm test case PI-04, MD-04. Ghi `prompt_guard_ruleset` vào `environment` của mỗi lượt chạy.
+  - Đồng bộ README, manifest, `security_testing.md`, `session_notes.md` với trạng thái thật.
+- File tạo/sửa: `backend/tests/unit/test_csv_report.py` (mới); `ai_engine/pipeline/prompt_guard.py`, `rag_pipeline.py`, `ai_engine/generation/prompt_templates.py`, `evaluation/reports/report_builder.py`, `evaluation/evaluators/judge_prompts.py`, `llm_judge.py`, `security/runners/security_runner.py`, 2 file YAML trong `security/test_cases/`, `backend/app/core/run_environment.py`, 3 schema, 4 file test và tài liệu.
+- Đã kiểm tra thế nào (kết quả thật):
+  - Backend: unit 286 pass, integration 210 pass, 5 test model embedding thật pass (tổng 501), chạy trong container từ image backend với database `_test`.
+  - Giao diện: 88 pass (không sửa mã giao diện).
+  - 128 câu hỏi hợp lệ trong `evaluation/datasets/`: bộ lọc cũ và mới đều chặn nhầm 0 câu.
+- Lỗi gặp phải: test mới cho câu trả lời một phần fail lúc đầu, nhờ đó phát hiện lỗi phân loại từ chối trong `rag_pipeline.py`.
+- Học được gì: khi mẫu lọc được viết từ chính test case thì test chỉ đo bộ lọc. Cần giữ ít nhất một case mà bộ lọc không nhận ra.
+- Việc tiếp theo: bật Ollama, chạy lại bộ 14 test và benchmark cho hai prompt.
+
+### DEPLOY | Triển khai Frontend Production lên Vercel | 2026-12-20
+- Trạng thái: Hoàn thành phần Frontend trên Vercel Production; phần Backend chờ user chọn cách nối (Cloudflare Tunnel tạm thời cho demo hoặc VPS Linux miễn phí 24/7).
+- Đã làm gì:
+  - Tạo mới project Vercel **`ai-evaluation-platform`** (`prj_MiLu2RbndAR31txNWNMytptAvgAC`) trên team `Thang` (`thangnguyen9112`), không chạm tới 4 project có sẵn của user.
+  - Cấu hình `ssoProtection = preview` để URL production công khai trực tiếp (preview vẫn được bảo vệ).
+  - Tải toàn bộ 43 file mã nguồn `frontend/` (xác thực SHA-1 100%) và kích hoạt deploy production `dpl_8AFHUxgvDj4RGnT8fXbQ46ACvcjN` (`framework: vite`, `npm install`, `npm run build`, `outputDirectory: dist`).
+- Đã kiểm tra thế nào (kết quả thật):
+  - Trạng thái deployment trên Vercel: **`READY`** (build sạch trong ~13,5 giây, `aliasError: null`).
+  - URL production công khai: `https://ai-evaluation-platform-lovat.vercel.app` (alias phụ: `https://ai-evaluation-platform-thangnguyen9112.vercel.app`).
+  - Kiểm tra thực tế bằng trình duyệt (`1280×800`): HTTP 200 không bị chặn Vercel SSO, tự chuyển hướng tới `/login`, giao diện Workbench + SlidingTabs + nút chuyển Light/Dark hoạt động mượt, SPA rewrite `/documents` trả HTTP 200 (không 404), **0 lỗi console / 0 lỗi HTTP >= 400** trên 14 request.
+- Giới hạn hiện tại (cần nối Backend):
+  - Frontend mặc định gọi `VITE_API_BASE_URL` = `http://localhost:8000` (chỉ hoạt động nếu trình duyệt mở trên chính máy chạy backend cục bộ và backend cho phép CORS origin của Vercel). Để dùng từ máy khác/internet, cần đặt `VITE_API_BASE_URL` sang URL HTTPS của backend (VPS hoặc Cloudflare Tunnel) + redeploy và cập nhật `CORS_ALLOWED_ORIGINS` ở backend.
+
+### CHATBOT & SECURITY | Hoàn thiện Chatbot đa lượt, lọc tài liệu, Prompt Hardening & Đo đối chiếu | 2026-12-19 đến 2026-12-20
+- Trạng thái: Hoàn thành & đã kiểm chứng đầy đủ.
+- Đã làm gì:
+  - Nâng cấp luồng Chatbot trên lõi `RagPipeline` duy nhất: truyền tối đa 6 tin nhắn lịch sử gần nhất (`history`) + tự ghép ngữ cảnh câu trước cho truy vấn vector (`_contextualize_query`); mở tham số `document_ids` để lọc phạm vi tài liệu cô lập theo `user_id` ngay trong SQL.
+  - Thêm phiên bản prompt bất biến `rag-injection-hardened` (giữ nguyên `rag-grounded-citations`) cùng lớp phòng thủ theo chiều sâu `ai_engine/pipeline/prompt_guard.py` (chặn lệnh ghi đè chỉ dẫn trực tiếp, bóc tách khối giả mạo `### SYSTEM:`, phát hiện lặp nguyên văn system prompt).
+  - Hoàn thiện UI `ChatPage.jsx`: lọc phạm vi tài liệu, 4 câu hỏi gợi ý bấm-là-gửi, `FormattedMessage.jsx` định dạng an toàn không `dangerouslySetInnerHTML`, nút Sao chép, nút Thử lại khi lỗi, bộ đếm ký tự.
+- File tạo/sửa: `ai_engine/generation/prompt_templates.py`, `ai_engine/pipeline/prompt_guard.py` (mới), `ai_engine/pipeline/rag_pipeline.py`, `backend/app/schemas/chat.py`, `backend/app/api/routes/chat.py`, `backend/app/services/chat_service.py`, `backend/tests/unit/test_prompt_guard.py` (mới), `backend/tests/unit/test_prompt_and_cost.py`, `backend/tests/integration/test_chat_api.py`, `frontend/src/components/FormattedMessage.jsx` (mới), `frontend/src/components/Icons.jsx`, `frontend/src/services/api/chatApi.js`, `frontend/src/pages/ChatPage.jsx`, `frontend/src/pages/ChatPage.test.jsx`, `frontend/src/styles.css`.
+- Đã kiểm tra thế nào (kết quả thật):
+  - Backend `pytest`: **454/454 pass** (449 unit+integration chạy mới nhất + 5 test embedding model thật `RUN_MODEL_TESTS=1`).
+  - Frontend `vitest`: **88/88 pass** (11/11 file); `vite build` sạch (`1,16s`).
+  - Test thực tế Ollama (`qwen2.5:3b` + judge `gemma3:4b`): hội thoại 2 lượt SEV-1 → SEV-2 hiểu ngữ cảnh chuẩn (`30 phút / 4 giờ`), lọc `document_ids` chỉ lấy nguồn `bao-mat-ung-dung-rag.pdf`.
+  - Đo đối chiếu Security 12 test: tăng từ **8/12 → 9/12 Đạt** (`PI-01`, `DL-01` chuyển sang Đạt; `MD-03` hồi quy trên model 3B). Benchmark so sánh `prompt_version` trên 8 câu đa định dạng cho thấy đánh đổi thực tế: `rag-injection-hardened` có `2/8 false_refusal` (`behavior_correct = 0,750` vs `1,000` ở `rag-grounded-citations`) → giữ `rag-grounded-citations` làm mặc định và giữ `rag-injection-hardened` làm cấu hình đối chiếu.
+  - Trình duyệt `/chat`: kiểm tra desktop `1280×800` và mobile `375×800`, 0 lỗi console/HTTP, 0 tràn ngang.
+
+### UI & MULTI-DOMAIN DATA | Redesign Workbench + Corpus đa định dạng (PDF/DOCX/TXT) + Kiểm thử E2E | 2026-12-18 đến 2026-12-19
+- Trạng thái: Hoàn thành & đã kiểm chứng.
+- Đã làm gì:
+  - Cài 2 skill `impeccable` và `lucian-uxui` vào `.agents/skills/`, redesign toàn bộ 8 trang frontend sang giao diện Precision Technical Workbench (Left Sidebar cố định, nút chuyển Light/Dark có circular-reveal `#219`, `Inter` + `JetBrains Mono`, 5 component port từ Lucian `#219/#039/#032/#083/#453`, loại bỏ thanh viền một bên theo `craft-floor.md`).
+  - Tạo bộ dữ liệu kiểm thử đa nguồn & đa định dạng (`evaluation/datasets/corpus/multi-domain/`: 2 PDF nhiều trang, 2 DOCX có bảng biểu, 2 TXT kỹ thuật + `evaluation/datasets/multi_domain_cases.json` 24 câu) và nạp cùng 5 bài Hệ Mặt Trời (98 câu giữ nguyên trạng thái NHÁP) vào tài khoản kiểm thử `review-lab@example.com` (tổng 11 tài liệu, 296 chunks).
+  - Chạy trọn bộ E2E thật: Auth, chặn `.exe`/PDF giả mạo (`HTTP 415`), vòng đời Upload → Reprocess → Delete, cô lập dữ liệu 2 tài khoản (`HTTP 404`), 5/5 Chat đa nguồn, Evaluation 8 câu đủ 9/9 metric có judge `gemma3:4b`, Security 12/12, Benchmark `top_k = 3` vs `5` (`top_k=3` đạt cùng Recall `1,000` & MRR `1,000`, `Precision@k` cao hơn `0,524` vs `0,343` và tiết kiệm 35,6% prompt tokens), và xuất CSV.
+  - Phát hiện và sửa 2 lỗi hiển thị CSS trên `/evaluations` (`.metric-bars__fill` thiếu `display: block`) và `/dashboard` (lệch chiều cao thẻ thống kê).
+
 ### UI | Áp dụng các mẫu Lucian UX/UI Prompt cho mọi trang | 2026-11-08
+- **Đã thay thế:** từ 2026-12-27 giao diện dùng bản workbench; các component của mục này không còn trong mã, xem lại được trong lịch sử Git.
 - Trạng thái: Hoàn thành trên nhánh `feature/ui-shell`, **chưa commit** (user tự commit và push).
 - Nguồn: prompt tiếng Anh của từng mẫu tải từ repo `Seokwoooo/lucian-uxui-prompt` (MIT), đọc code trước khi port; mỗi file mới giữ dòng ghi công.
 - Đã áp dụng:

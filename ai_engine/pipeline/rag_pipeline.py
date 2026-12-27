@@ -10,6 +10,7 @@ Chưa dùng ngưỡng điểm tương đồng: điểm cosine của model bị n
 hiệu chỉnh ngưỡng, nên đặt ngưỡng lúc này là đặt tùy ý.
 """
 
+import re
 import time
 import uuid
 from collections.abc import Callable, Sequence
@@ -18,17 +19,29 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from ai_engine.embeddings.base_embedder import Embedder
-from ai_engine.generation.base_llm_client import LlmClient
+from ai_engine.generation.base_llm_client import LlmClient, LlmMessage, LlmResult
 from ai_engine.generation.cost_estimator import PriceTable
-from ai_engine.generation.prompt_templates import INSUFFICIENT_CONTEXT_ANSWER, build_answer_messages
-from ai_engine.pipeline.context_builder import build_context_blocks, extract_citations
-from ai_engine.pipeline.rag_config import RAGConfig
+from ai_engine.generation.prompt_templates import (
+    HARDENED_PROMPT_VERSION,
+    INSUFFICIENT_CONTEXT_ANSWER,
+    build_answer_messages,
+)
+from ai_engine.pipeline.context_builder import build_context_blocks, extract_citations, has_statement
+from ai_engine.pipeline.prompt_guard import (
+    inspect_user_question,
+    leaks_system_prompt,
+    sanitize_history,
+    strip_external_images,
+)
+from ai_engine.pipeline.rag_config import HYBRID_RETRIEVAL, RAGConfig
 from ai_engine.pipeline.rag_result import Citation, RagResult
+from ai_engine.retrieval.hybrid_retriever import retrieve_hybrid
 from ai_engine.retrieval.metadata_filters import RetrievalScope
 from ai_engine.retrieval.vector_retriever import RetrievedChunk, retrieve
 
 EXTRACTIVE_INTRO = "Hệ thống chưa cấu hình LLM nên chỉ hiển thị các đoạn tài liệu liên quan nhất:"
 _SNIPPET_WORDS = 60
+_ASK_FOR_STATEMENT = "Câu trả lời trên chỉ có số trích dẫn. Hãy trả lời câu hỏi bằng một câu đầy đủ, kèm số đoạn làm nguồn."
 
 
 class RagPipeline:
@@ -53,14 +66,30 @@ class RagPipeline:
         user_id: uuid.UUID,
         config: RAGConfig,
         document_ids: Sequence[uuid.UUID] | None = None,
+        history: Sequence[LlmMessage] | None = None,
     ) -> RagResult:
         started = self._clock()
         question = question.strip()
         if not question:
             raise ValueError("Câu hỏi rỗng")
 
-        query_vector = self._embedder.embed_query(question)
-        chunks = retrieve(session, query_vector, RetrievalScope(user_id, document_ids), top_k=config.top_k)
+        prior_messages = tuple(history or ())
+        effective_question = question
+        use_guard = config.prompt_version == HARDENED_PROMPT_VERSION and config.uses_llm
+        if use_guard:
+            decision = inspect_user_question(question)
+            if decision.blocked:
+                return self._result(INSUFFICIENT_CONTEXT_ANSWER, True, [], [], "llm", config, started, 0, 0)
+            effective_question = decision.sanitized_question
+            prior_messages = sanitize_history(prior_messages)
+
+        retrieval_query = _contextualize_query(effective_question, prior_messages)
+        query_vector = self._embedder.embed_query(retrieval_query)
+        scope = RetrievalScope(user_id, document_ids)
+        if config.retrieval_mode == HYBRID_RETRIEVAL:
+            chunks = retrieve_hybrid(session, retrieval_query, query_vector, scope, top_k=config.top_k)
+        else:
+            chunks = retrieve(session, query_vector, scope, top_k=config.top_k)
 
         if not chunks:
             return self._result(INSUFFICIENT_CONTEXT_ANSWER, True, [], [], "none", config, started, None, None)
@@ -68,10 +97,16 @@ class RagPipeline:
         if not config.uses_llm:
             return self._result(_extractive_answer(chunks), False, chunks, _cite_all(chunks), "extractive", config, started, None, None)
 
-        messages = build_answer_messages(config.prompt_version, question, build_context_blocks(chunks))
+        messages = build_answer_messages(
+            config.prompt_version, effective_question, build_context_blocks(chunks), history=prior_messages
+        )
         llm = self._llm_for(config)
-        generated = llm.generate(messages, temperature=config.temperature, max_tokens=config.max_answer_tokens)
+        generated = _generate_statement(llm, messages, config)
         answer = generated.text
+        if use_guard:
+            answer = strip_external_images(answer)
+            if not answer or leaks_system_prompt(answer, messages[0].content, allowed=[INSUFFICIENT_CONTEXT_ANSWER]):
+                answer = INSUFFICIENT_CONTEXT_ANSWER
         insufficient = _is_refusal(answer)
         citations = [] if insufficient else extract_citations(answer, chunks)
         return self._result(
@@ -101,13 +136,44 @@ class RagPipeline:
         )
 
 
+def _generate_statement(llm: LlmClient, messages: list[LlmMessage], config: RAGConfig) -> LlmResult:
+    """Gọi LLM; nếu câu trả lời chỉ có số trích dẫn thì hỏi lại đúng một lần. Token được cộng cả hai lần gọi."""
+    first = llm.generate(messages, temperature=config.temperature, max_tokens=config.max_answer_tokens)
+    if has_statement(first.text):
+        return first
+    follow_up = [*messages, LlmMessage("assistant", first.text), LlmMessage("user", _ASK_FOR_STATEMENT)]
+    second = llm.generate(follow_up, temperature=config.temperature, max_tokens=config.max_answer_tokens)
+    return LlmResult(
+        text=second.text,
+        prompt_tokens=_sum_tokens(first.prompt_tokens, second.prompt_tokens),
+        completion_tokens=_sum_tokens(first.completion_tokens, second.completion_tokens),
+    )
+
+
+def _sum_tokens(first: int | None, second: int | None) -> int | None:
+    # Provider không báo token ở một lần gọi thì tổng là không biết, không phải phần còn lại.
+    return None if first is None or second is None else first + second
+
+
 _REFUSAL = INSUFFICIENT_CONTEXT_ANSWER.rstrip(".").lower()
+_CITATION_MARK = re.compile(r"\[\d+\]")
+_MIN_STATEMENT_WORDS = 3
 
 
 def _is_refusal(answer: str) -> bool:
-    """Câu trả lời chỉ gồm câu từ chối (cho phép thêm vài ký tự như dấu câu hoặc trích dẫn thừa)."""
+    """Câu trả lời chỉ gồm câu từ chối (cho phép thêm lời dẫn ngắn hoặc trích dẫn thừa).
+
+    Trả lời được một phần, có trích dẫn, rồi mới nói thiếu thông tin cho phần còn lại thì KHÔNG phải từ chối.
+    """
     normalized = " ".join(answer.split()).lower()
-    return _REFUSAL in normalized and len(normalized) < 2 * len(_REFUSAL)
+    if _REFUSAL not in normalized or len(normalized) >= 2 * len(_REFUSAL):
+        return False
+    return not any(_is_cited_statement(part) for part in normalized.split(_REFUSAL))
+
+
+def _is_cited_statement(text: str) -> bool:
+    without_citations = _CITATION_MARK.sub(" ", text)
+    return without_citations != text and len(re.findall(r"\w+", without_citations)) >= _MIN_STATEMENT_WORDS
 
 
 def _snippet(text: str) -> str:
@@ -124,3 +190,14 @@ def _extractive_answer(chunks: Sequence[RetrievedChunk]) -> str:
 
 def _cite_all(chunks: Sequence[RetrievedChunk]) -> list[Citation]:
     return [Citation(number=number, chunk=chunk) for number, chunk in enumerate(chunks, start=1)]
+
+
+def _contextualize_query(question: str, history: Sequence[LlmMessage]) -> str:
+    """Bổ sung ngữ cảnh từ câu hỏi gần nhất khi người dùng hỏi nối tiếp trong cùng phiên chat."""
+    if not history:
+        return question
+    recent_users = [m.content.strip() for m in history if m.role == "user" and m.content.strip()]
+    if not recent_users:
+        return question
+    last_user = recent_users[-1][:240]
+    return f"{last_user} — {question}"

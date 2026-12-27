@@ -202,3 +202,11 @@ def test_aggregates_average_only_computed_values_and_count_cases():
 
 def test_categorize_prefers_behavior_over_other_signals():
     assert categorize(UNANSWERABLE, _result(), []) == "hallucination"
+
+
+@pytest.mark.parametrize("case", [ANSWERABLE, UNANSWERABLE])
+def test_answer_with_only_citations_is_never_counted_as_correct(case):
+    _, [outcome] = _run([case], [_result("[1][3]")])
+
+    assert _metrics(outcome)["behavior_correct"].value == 0.0
+    assert outcome.category == "empty_answer"

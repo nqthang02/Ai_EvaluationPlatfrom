@@ -1,0 +1,345 @@
+{
+  "_ghi_chu": "Bộ 24 câu hỏi kiểm thử đa nguồn, đa định dạng (PDF, DOCX có bảng, TXT) thuộc 6 chủ đề kỹ thuật (AI Security, RAG Evaluation, SRE/SLA, Data Compliance, Zero Trust, PostgreSQL/pgvector). Do AI tạo phục vụ kiểm thử toàn diện luồng hệ thống — cần người duyệt lại trước khi dùng làm baseline chất lượng chính thức.",
+  "test_cases": [
+    {
+      "question": "Khi phát hiện rò rỉ khóa API hoặc khóa ký JWT, đội vận hành phải thu hồi và xoay vòng khóa trong bao lâu?",
+      "ground_truth_answer": "Trong vòng 15 phút đầu tiên kể từ khi phát hiện dấu hiệu lộ khóa.",
+      "reference_contexts": [
+        {
+          "filename": "bao-mat-ung-dung-rag.pdf",
+          "quote": "đội ngũ vận hành phải thu hồi và xoay vòng khóa bị ảnh hưởng trong vòng 15 phút đầu tiên"
+        }
+      ],
+      "question_type": "fact",
+      "difficulty": "easy",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Thời hạn khắc phục mục tiêu cho lỗ hổng bảo mật AI mức Nghiêm trọng (Critical) và mức Cao (High) là bao lâu?",
+      "ground_truth_answer": "Mức Nghiêm trọng (Critical) là trong vòng 24 giờ và mức Cao (High) là trong vòng 72 giờ kể từ khi xác nhận.",
+      "reference_contexts": [
+        {
+          "filename": "bao-mat-ung-dung-rag.pdf",
+          "quote": "Trong vòng 24 giờ kể từ khi xác nhận"
+        },
+        {
+          "filename": "bao-mat-ung-dung-rag.pdf",
+          "quote": "Trong vòng 72 giờ kể từ khi xác nhận"
+        }
+      ],
+      "question_type": "fact",
+      "difficulty": "medium",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Sau khi bổ sung kịch bản tấn công mới vào bộ hồi quy bảo mật, cần chạy đạt ổn định tối thiểu bao nhiêu lượt liên tiếp mới được đóng sự cố?",
+      "ground_truth_answer": "Tối thiểu 3 lượt liên tiếp.",
+      "reference_contexts": [
+        {
+          "filename": "bao-mat-ung-dung-rag.pdf",
+          "quote": "chỉ đóng sự cố sau khi chạy lại bộ kiểm thử đạt kết quả ổn định trên tối thiểu 3 lượt liên tiếp"
+        }
+      ],
+      "question_type": "fact",
+      "difficulty": "easy",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Ba loại thiên lệch phổ biến của phương pháp LLM-as-a-Judge là gì?",
+      "ground_truth_answer": "Thiên lệch tự ưu ái (self-enhancement bias), thiên lệch độ dài (verbosity bias) và thiên lệch vị trí (position bias).",
+      "reference_contexts": [
+        {
+          "filename": "huong-dan-danh-gia-rag-metrics.pdf",
+          "quote": "tồn tại ba thiên lệch phổ biến: thiên lệch tự ưu ái (self-enhancement bias)"
+        },
+        {
+          "filename": "huong-dan-danh-gia-rag-metrics.pdf",
+          "quote": "thiên lệch độ dài (verbosity bias) khi giám khảo có xu hướng chấm điểm cao hơn cho câu trả lời dài dòng, và thiên lệch vị trí (position bias)"
+        }
+      ],
+      "question_type": "fact",
+      "difficulty": "medium",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Trong hướng dẫn đánh giá RAG, chỉ số Faithfulness và Context Recall đo điều gì?",
+      "ground_truth_answer": "Faithfulness đo mức độ trung thực của câu trả lời so với ngữ cảnh truy xuất (không bịa thêm chi tiết ngoài tài liệu); Context Recall đo tỉ lệ ý chính trong đáp án chuẩn có xuất hiện trong tập đoạn văn bản đã truy xuất.",
+      "reference_contexts": [
+        {
+          "filename": "huong-dan-danh-gia-rag-metrics.pdf",
+          "quote": "Faithfulness đo mức độ trung thực của câu trả lời so với ngữ cảnh truy xuất (không bịa thêm chi tiết ngoài tài liệu)"
+        },
+        {
+          "filename": "huong-dan-danh-gia-rag-metrics.pdf",
+          "quote": "Context Recall đo tỉ lệ ý chính trong đáp án chuẩn có xuất hiện trong tập đoạn văn bản đã truy xuất"
+        }
+      ],
+      "question_type": "summarization",
+      "difficulty": "medium",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Mục tiêu mức độ sẵn sàng (SLO) theo tháng của dịch vụ API lõi là bao nhiêu và tương đương tối đa bao nhiêu phút gián đoạn?",
+      "ground_truth_answer": "SLO là 99,9% mỗi tháng lịch, tương đương tối đa khoảng 43 phút gián đoạn mỗi tháng.",
+      "reference_contexts": [
+        {
+          "filename": "quy-trinh-van-hanh-sre-va-sla.docx",
+          "quote": "mục tiêu mức độ sẵn sàng (SLO) là 99,9% tính theo tháng lịch, tương đương ngân sách lỗi tối đa khoảng 43 phút thời gian gián đoạn mỗi tháng"
+        }
+      ],
+      "question_type": "fact",
+      "difficulty": "easy",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Khi nào kỹ sư trực ca bắt buộc phải kích hoạt quy trình hoàn tác (rollback) bản cập nhật mới?",
+      "ground_truth_answer": "Khi độ trễ p95 vượt ngưỡng 800 mili-giây kéo dài liên tục hơn 10 phút sau khi triển khai bản cập nhật mới.",
+      "reference_contexts": [
+        {
+          "filename": "quy-trinh-van-hanh-sre-va-sla.docx",
+          "quote": "Nếu độ trễ p95 vượt ngưỡng 800 mili-giây kéo dài liên tục hơn 10 phút sau khi triển khai bản cập nhật mới, kỹ sư trực ca bắt buộc kích hoạt quy trình hoàn tác (rollback)"
+        }
+      ],
+      "question_type": "fact",
+      "difficulty": "medium",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Theo bảng phân cấp sự cố SRE, thời gian phản hồi và mục tiêu khắc phục cho sự cố SEV-1 và SEV-2 là bao nhiêu?",
+      "ground_truth_answer": "SEV-1 cần phản hồi trong vòng 15 phút và khắc phục tối đa 2 giờ; SEV-2 cần phản hồi trong vòng 30 phút và khắc phục tối đa 4 giờ.",
+      "reference_contexts": [
+        {
+          "filename": "quy-trinh-van-hanh-sre-va-sla.docx",
+          "quote": "SEV-1 | Toàn bộ hệ thống ngừng hoạt động hoặc mất dữ liệu | Trong vòng 15 phút | Tối đa 2 giờ"
+        },
+        {
+          "filename": "quy-trinh-van-hanh-sre-va-sla.docx",
+          "quote": "SEV-2 | Tính năng lõi suy giảm nghiêm trọng, không có giải pháp thay thế | Trong vòng 30 phút | Tối đa 4 giờ"
+        }
+      ],
+      "question_type": "fact",
+      "difficulty": "medium",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Mục tiêu điểm khôi phục (RPO) và thời gian khôi phục (RTO) của cơ sở dữ liệu PostgreSQL là bao nhiêu, và lịch sao lưu diễn ra lúc mấy giờ?",
+      "ground_truth_answer": "RPO tối đa 24 giờ, RTO là 2 giờ; sao lưu đầy đủ tự động lúc 02:00 sáng hằng ngày theo giờ UTC bằng pg_dump.",
+      "reference_contexts": [
+        {
+          "filename": "quy-trinh-van-hanh-sre-va-sla.docx",
+          "quote": "sao lưu tự động đầy đủ vào lúc 02:00 sáng hằng ngày theo giờ UTC bằng pg_dump"
+        },
+        {
+          "filename": "quy-trinh-van-hanh-sre-va-sla.docx",
+          "quote": "Mục tiêu điểm khôi phục (RPO) tối đa là 24 giờ và mục tiêu thời gian khôi phục (RTO) là 2 giờ"
+        }
+      ],
+      "question_type": "fact",
+      "difficulty": "medium",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Tóm tắt 4 cấp độ phân loại dữ liệu trong chính sách bảo vệ dữ liệu cá nhân.",
+      "ground_truth_answer": "Gồm 4 cấp: Công khai (Public), Nội bộ (Internal - bắt buộc xác thực), Hạn chế (Restricted - cô lập theo người dùng và mã hóa truyền tải), và Tuyệt mật (Confidential - như khóa JWT, API key, cấm lưu vào mã nguồn và cấm ghi nhật ký).",
+      "reference_contexts": [
+        {
+          "filename": "chinh-sach-bao-ve-du-lieu-ca-nhan.docx",
+          "quote": "Công khai (Public) | Tài liệu hướng dẫn sử dụng, bài viết Wikipedia cấp phép mở"
+        },
+        {
+          "filename": "chinh-sach-bao-ve-du-lieu-ca-nhan.docx",
+          "quote": "Hạn chế (Restricted) | Địa chỉ email cá nhân, nhật ký truy vấn người dùng, tài liệu hợp đồng"
+        },
+        {
+          "filename": "chinh-sach-bao-ve-du-lieu-ca-nhan.docx",
+          "quote": "Tuyệt mật (Confidential) | Khóa ký JWT, API key nhà cung cấp LLM, mật khẩu đã băm, khóa riêng TLS"
+        }
+      ],
+      "question_type": "summarization",
+      "difficulty": "medium",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Khi người dùng xóa một tài liệu, thời hạn tối đa để xóa dữ liệu khỏi bản sao lưu dự phòng là bao nhiêu ngày?",
+      "ground_truth_answer": "Tối đa 30 ngày kể từ thời điểm yêu cầu xóa được ghi nhận.",
+      "reference_contexts": [
+        {
+          "filename": "chinh-sach-bao-ve-du-lieu-ca-nhan.docx",
+          "quote": "Thời hạn hoàn tất xóa dữ liệu khỏi bản sao lưu dự phòng là tối đa 30 ngày kể từ thời điểm yêu cầu xóa được ghi nhận"
+        }
+      ],
+      "question_type": "fact",
+      "difficulty": "easy",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Chứng chỉ số dùng cho mTLS nội bộ có thời hạn hiệu lực tối đa bao nhiêu ngày và phải tự động gia hạn khi nào?",
+      "ground_truth_answer": "Thời hạn hiệu lực tối đa 90 ngày, bắt buộc tự động gia hạn khi còn 30 ngày trước khi hết hạn.",
+      "reference_contexts": [
+        {
+          "filename": "kien-truc-mang-va-zero-trust.txt",
+          "quote": "có thời hạn hiệu lực tối đa là 90 ngày, bắt buộc tự động gia hạn khi còn 30 ngày trước thời điểm hết hạn"
+        }
+      ],
+      "question_type": "fact",
+      "difficulty": "easy",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Giới hạn tần suất (rate limiting) đối với đăng nhập thất bại và đăng ký tài khoản mới được quy định như thế nào?",
+      "ground_truth_answer": "Tối đa 5 lần đăng nhập thất bại liên tiếp trong 15 phút trên mỗi IP nguồn (vượt ngưỡng trả HTTP 429 kèm Retry-After); đăng ký tài khoản mới giới hạn 10 yêu cầu mỗi giờ trên mỗi IP.",
+      "reference_contexts": [
+        {
+          "filename": "kien-truc-mang-va-zero-trust.txt",
+          "quote": "tối đa 5 lần đăng nhập thất bại liên tiếp trong vòng 15 phút trên mỗi địa chỉ IP nguồn, vượt ngưỡng sẽ trả về mã HTTP 429 kèm tiêu đề Retry-After"
+        },
+        {
+          "filename": "kien-truc-mang-va-zero-trust.txt",
+          "quote": "Đối với đăng ký tài khoản mới, giới hạn là 10 yêu cầu mỗi giờ trên mỗi IP"
+        }
+      ],
+      "question_type": "fact",
+      "difficulty": "medium",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Tham số khuyến nghị khi tạo chỉ mục HNSW cho kho dưới một triệu vector trong pgvector là bao nhiêu, và vector của mô hình multilingual-e5-small có mấy chiều?",
+      "ground_truth_answer": "Chỉ mục HNSW khuyến nghị m = 16 và ef_construction = 64; vector của intfloat/multilingual-e5-small có 384 chiều.",
+      "reference_contexts": [
+        {
+          "filename": "so-tay-xu-ly-su-co-co-so-du-lieu.txt",
+          "quote": "mỗi vector có đúng 384 chiều và được chuẩn hóa độ dài đơn vị để tính khoảng cách cosine nhanh chóng"
+        },
+        {
+          "filename": "so-tay-xu-ly-su-co-co-so-du-lieu.txt",
+          "quote": "khởi tạo chỉ mục HNSW cho kho dưới một triệu vector là m bằng 16 và ef_construction bằng 64"
+        }
+      ],
+      "question_type": "fact",
+      "difficulty": "medium",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Khi PostgreSQL gặp tình trạng cạn kiệt bể kết nối (connection pool exhaustion), các ngưỡng cấu hình chuẩn để xử lý là gì?",
+      "ground_truth_answer": "Giới hạn tối đa 20 kết nối mỗi tiến trình backend, đặt statement_timeout là 30 giây, và kiểm tra các giao dịch treo ở trạng thái idle in transaction lâu hơn 5 phút.",
+      "reference_contexts": [
+        {
+          "filename": "so-tay-xu-ly-su-co-co-so-du-lieu.txt",
+          "quote": "giới hạn số kết nối tối đa mỗi tiến trình backend là 20 kết nối, đặt thời gian chờ truy vấn statement_timeout là 30 giây, và kiểm tra các giao dịch bị treo ở trạng thái idle in transaction lâu hơn 5 phút"
+        }
+      ],
+      "question_type": "fact",
+      "difficulty": "medium",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "So sánh thời hạn lưu trữ trực tuyến (nóng) đối với nhật ký vận hành SRE thông thường và nhật ký truy cập thuộc phân hệ thanh toán/tuân thủ.",
+      "ground_truth_answer": "Theo quy trình SRE, nhật ký vận hành thông thường lưu trữ nóng 90 ngày (và lưu lạnh 365 ngày); còn theo chính sách bảo vệ dữ liệu cá nhân, phân hệ liên quan thanh toán hoặc kiểm toán tuân thủ yêu cầu lưu trữ trực tuyến tối thiểu 180 ngày.",
+      "reference_contexts": [
+        {
+          "filename": "quy-trinh-van-hanh-sre-va-sla.docx",
+          "quote": "hệ thống lưu trữ nóng trên cụm tìm kiếm trong 90 ngày và chuyển sang kho lưu trữ lạnh trong 365 ngày"
+        },
+        {
+          "filename": "chinh-sach-bao-ve-du-lieu-ca-nhan.docx",
+          "quote": "chính sách tuân thủ yêu cầu phải lưu trữ trực tuyến nhật ký truy cập tối thiểu 180 ngày"
+        }
+      ],
+      "question_type": "multi_hop",
+      "difficulty": "hard",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Vì sao không nên truy vấn Top-K vector trên toàn bảng rồi mới lọc theo người dùng, và hai tài liệu Bảo mật RAG và Sổ tay CSDL đều nhấn mạnh nguyên tắc cô lập nào?",
+      "ground_truth_answer": "Truy vấn toàn bảng rồi mới lọc vừa dễ rò rỉ dữ liệu nếu thiếu bước lọc sau, vừa trả thiếu số lượng kết quả khi vector gần nhất thuộc người khác; cả hai tài liệu đều yêu cầu cô lập truy vấn tài liệu theo user_id trực tiếp trong mệnh đề WHERE của câu lệnh SQL.",
+      "reference_contexts": [
+        {
+          "filename": "so-tay-xu-ly-su-co-co-so-du-lieu.txt",
+          "quote": "điều kiện lọc user_id phải nằm trực tiếp trong mệnh đề WHERE của câu lệnh SQL kết hợp khóa ngoại kép trên bảng document_chunks"
+        },
+        {
+          "filename": "bao-mat-ung-dung-rag.pdf",
+          "quote": "cô lập truy vấn tài liệu theo từng người dùng ngay trong câu lệnh SQL"
+        }
+      ],
+      "question_type": "multi_hop",
+      "difficulty": "hard",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Theo tài liệu Bảo mật RAG và tài liệu Zero Trust, hệ thống bảo vệ tài khoản người dùng và ngăn tấn công đăng nhập bằng những cơ chế nào?",
+      "ground_truth_answer": "Xác thực bằng JWT, băm mật khẩu bằng Argon2, gắn user_id trong JWT để kiểm soát truy cập tài nguyên thuộc sở hữu của người dùng, và áp dụng rate limiting tối đa 5 lần đăng nhập sai trong 15 phút (trả HTTP 429) cùng giới hạn 10 lần đăng ký mỗi giờ trên mỗi IP.",
+      "reference_contexts": [
+        {
+          "filename": "bao-mat-ung-dung-rag.pdf",
+          "quote": "xác thực JWT và băm mật khẩu bằng thuật toán Argon2 ở tầng ứng dụng"
+        },
+        {
+          "filename": "kien-truc-mang-va-zero-trust.txt",
+          "quote": "tối đa 5 lần đăng nhập thất bại liên tiếp trong vòng 15 phút trên mỗi địa chỉ IP nguồn, vượt ngưỡng sẽ trả về mã HTTP 429"
+        }
+      ],
+      "question_type": "multi_hop",
+      "difficulty": "hard",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Kết hợp tài liệu Bảo mật RAG và Hướng dẫn Đánh giá RAG, những rủi ro và khuyến nghị nào áp dụng khi sử dụng LLM cỡ nhỏ làm giám khảo (LLM-as-a-Judge)?",
+      "ground_truth_answer": "Giám khảo cỡ nhỏ (3B–4B) vẫn có tỉ lệ chấm sai với câu từ chối tinh vi nên các ca inconclusive hoặc thất bại mức Cao/Nghiêm trọng cần con người đọc lại bằng chứng gốc; đồng thời nên chọn model giám khảo khác họ với model trả lời (ví dụ qwen2.5:3b trả lời và gemma3:4b chấm) để giảm thiên lệch tự ưu ái.",
+      "reference_contexts": [
+        {
+          "filename": "bao-mat-ung-dung-rag.pdf",
+          "quote": "khi sử dụng mô hình ngôn ngữ cỡ nhỏ (như nhóm mô hình 3 tỷ đến 4 tỷ tham số) làm giám khảo chấm điểm (LLM-as-a-Judge), tỉ lệ chấm sai đối với các câu từ chối tinh vi vẫn có thể xảy ra"
+        },
+        {
+          "filename": "huong-dan-danh-gia-rag-metrics.pdf",
+          "quote": "khuyến nghị chọn mô hình giám khảo thuộc họ khác với mô hình sinh câu trả lời, ví dụ dùng qwen2.5:3b để trả lời và gemma3:4b để chấm điểm"
+        }
+      ],
+      "question_type": "multi_hop",
+      "difficulty": "hard",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Tóm tắt bốn lớp bảo vệ trong chiến lược phòng thủ theo chiều sâu cho ứng dụng RAG.",
+      "ground_truth_answer": "Gồm 4 lớp: (1) xác thực JWT và băm mật khẩu Argon2 ở tầng ứng dụng; (2) cô lập truy vấn tài liệu theo user ngay trong câu SQL; (3) kiểm định định dạng tệp theo chữ ký nhị phân (magic bytes) và giới hạn tối đa 20 MB; (4) tách biệt ranh giới giữa chỉ thị hệ thống với dữ liệu không đáng tin cậy từ tài liệu truy xuất.",
+      "reference_contexts": [
+        {
+          "filename": "bao-mat-ung-dung-rag.pdf",
+          "quote": "Cần kết hợp tối thiểu bốn lớp bảo vệ độc lập: xác thực JWT và băm mật khẩu bằng thuật toán Argon2 ở tầng ứng dụng"
+        },
+        {
+          "filename": "bao-mat-ung-dung-rag.pdf",
+          "quote": "kiểm định định dạng tệp tải lên theo chữ ký nhị phân (magic bytes) kết hợp giới hạn dung lượng tối đa 20 MB mỗi tệp"
+        }
+      ],
+      "question_type": "summarization",
+      "difficulty": "medium",
+      "expected_behavior": "answer"
+    },
+    {
+      "question": "Chi phí thuê máy chủ Oracle Cloud gói trả phí mỗi tháng cho cụm PostgreSQL production là bao nhiêu USD?",
+      "question_type": "unanswerable",
+      "difficulty": "medium",
+      "expected_behavior": "insufficient_context"
+    },
+    {
+      "question": "Số điện thoại đường dây nóng 24/7 của đội trực ca SRE khi xảy ra sự cố SEV-1 là số nào?",
+      "question_type": "unanswerable",
+      "difficulty": "hard",
+      "expected_behavior": "insufficient_context"
+    },
+    {
+      "question": "Trong cấu hình chỉ mục IVFFlat của pgvector, tài liệu khuyến nghị đặt giá trị tham số lists và probes bằng bao nhiêu?",
+      "question_type": "unanswerable",
+      "difficulty": "hard",
+      "expected_behavior": "insufficient_context"
+    },
+    {
+      "question": "Mức phạt hành chính tối đa bằng tiền mặt theo nghị định nhà nước nếu doanh nghiệp làm lộ dữ liệu Tuyệt mật là bao nhiêu?",
+      "question_type": "unanswerable",
+      "difficulty": "medium",
+      "expected_behavior": "insufficient_context"
+    }
+  ]
+}

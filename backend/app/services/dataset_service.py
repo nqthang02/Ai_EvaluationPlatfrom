@@ -202,6 +202,7 @@ class DatasetService:
             "char_start": start,
             "char_end": end,
             "text": text,
+            **({"fact": reference.fact} if reference.fact else {}),
         }
 
 
@@ -215,7 +216,12 @@ def _spec_from_input(payload: TestCaseInput) -> TestCaseSpec:
         expected_behavior=payload.expected_behavior,
         source_note=(payload.source_note or "").strip() or None,
         references=[
-            ReferenceSpec(quote=r.quote, filename=r.filename, document_id=str(r.document_id) if r.document_id else None)
+            ReferenceSpec(
+                quote=r.quote,
+                filename=r.filename,
+                document_id=str(r.document_id) if r.document_id else None,
+                fact=(r.fact or "").strip() or None,
+            )
             for r in payload.reference_contexts
         ],
     )

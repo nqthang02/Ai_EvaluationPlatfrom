@@ -2,7 +2,7 @@
 
 ## 1. Mục tiêu
 
-So sánh nhiều cấu hình RAG một cách **công bằng**: cùng phiên bản dataset đã duyệt, cùng corpus, cùng code chấm điểm, và mỗi lần chỉ thay **một biến**: `llm_model`, `top_k` hoặc `prompt_version`.
+So sánh nhiều cấu hình RAG một cách **công bằng**: cùng phiên bản dataset đã duyệt, cùng corpus, cùng code chấm điểm, và mỗi lần chỉ thay **một biến**: `llm_model`, `top_k`, `prompt_version` hoặc `retrieval_mode` (`vector`, `hybrid`).
 
 ## 2. Cách làm
 

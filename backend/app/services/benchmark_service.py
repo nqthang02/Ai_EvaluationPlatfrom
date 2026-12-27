@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
+from ai_engine.pipeline.rag_config import VECTOR_RETRIEVAL
 from app.core.exceptions import AppError
 from app.models.benchmark import BenchmarkRun
 from app.models.user import User
@@ -21,7 +22,7 @@ from app.schemas.benchmark import BenchmarkCreate
 from app.schemas.evaluation import EvaluationCreate
 from app.services.evaluation_service import EvaluationRunService, EvaluationService
 from app.services.model_config_service import ModelConfigService
-from evaluation.benchmarks.benchmark_runner import config_differences, usage_stats
+from evaluation.benchmarks.benchmark_runner import COMPARED_FIELDS, config_differences, usage_stats
 from evaluation.reports.report_builder import build_csv
 
 logger = logging.getLogger(__name__)
@@ -31,7 +32,9 @@ COMPARED_METRICS = (
     "behavior_correct", "precision_at_k", "recall_at_k", "mrr", "ndcg_at_k", "context_precision", "context_recall",
     "faithfulness", "answer_relevancy",
 )
-VARIABLE_LABELS = {"llm_model": "LLM model", "top_k": "top_k", "prompt_version": "prompt version"}
+VARIABLE_LABELS = {
+    "llm_model": "LLM model", "top_k": "top_k", "prompt_version": "prompt version", "retrieval_mode": "cách truy xuất",
+}
 
 
 def _now() -> datetime:
@@ -48,7 +51,7 @@ class BenchmarkService:
         # Kiểm tra hết điều kiện trước khi ghi gì vào DB.
         self._evaluations.require_reviewed_version(user, payload.dataset_version_id)
         configs = [self._configs.resolve_for_use(user, config_id) for config_id in payload.model_configuration_ids]
-        snapshots = [{field: getattr(c, field) for field in ("llm_provider", "llm_model", "top_k", "prompt_version", "temperature", "embedding_model", "chunk_size", "chunk_overlap")} for c in configs]
+        snapshots = [{field: getattr(c, field) for field in COMPARED_FIELDS} for c in configs]
         varies, others = config_differences(snapshots, payload.varied_variable)
         label = VARIABLE_LABELS[payload.varied_variable]
         if not varies:
@@ -136,7 +139,7 @@ class BenchmarkService:
             ("lưu ý", "Chi phí là ước tính theo bảng giá trong configs/models.yaml; trống nghĩa là không biết giá, không phải miễn phí."),
         ]
         columns = [
-            benchmark.varied_variable, "llm", "top_k", "prompt_version", "status", "cases", "failed_cases", *COMPARED_METRICS,
+            benchmark.varied_variable, "llm", "top_k", "retrieval_mode", "prompt_version", "status", "cases", "failed_cases", *COMPARED_METRICS,
             "latency_mean_ms", "latency_p50_ms", "latency_p95_ms", "prompt_tokens", "completion_tokens", "total_cost", "cost_incomplete", "evaluation_run_id",
         ]
         rows = []
@@ -149,6 +152,7 @@ class BenchmarkService:
                     benchmark.varied_variable: variant["varied_value"],
                     "llm": f"{config.get('llm_provider')}/{config.get('llm_model')}",
                     "top_k": config.get("top_k"),
+                    "retrieval_mode": config.get("retrieval_mode", VECTOR_RETRIEVAL),
                     "prompt_version": config.get("prompt_version"),
                     "status": variant["status"],
                     "cases": variant["total_cases"],

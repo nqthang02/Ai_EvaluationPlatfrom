@@ -2,7 +2,7 @@ import { request } from "./httpClient.js";
 
 const BASE = "/api/v1/model-configurations";
 
-// Trả { llm_configured, llm_provider, default_llm_model, embedding_provider, embedding_model, prompt_versions }
+// Trả { llm_configured, llm_provider, default_llm_model, embedding_provider, embedding_model, prompt_versions, retrieval_modes }
 export function getCapabilities() {
   return request(`${BASE}/capabilities`);
 }

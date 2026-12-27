@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -9,6 +10,7 @@ class ModelConfigurationCreate(BaseModel):
     llm_provider: str = Field(min_length=1, max_length=50)
     llm_model: str = Field(min_length=1, max_length=100)
     prompt_version: str | None = Field(default=None, max_length=50)
+    retrieval_mode: Literal["vector", "hybrid"] | None = None
     top_k: int | None = Field(default=None, ge=1, le=20)
     temperature: float | None = Field(default=None, ge=0, le=2)
     # Mặc định lấy theo máy chủ; chỉ chấp nhận đúng model embedding đang dùng vì vector trong DB cố định số chiều.
@@ -34,6 +36,7 @@ class ModelConfigurationResponse(BaseModel):
     embedding_provider: str
     embedding_model: str
     prompt_version: str
+    retrieval_mode: str
     top_k: int
     temperature: float
     chunk_size: int
@@ -57,3 +60,4 @@ class ServerCapabilities(BaseModel):
     embedding_provider: str
     embedding_model: str
     prompt_versions: list[str]
+    retrieval_modes: list[str]

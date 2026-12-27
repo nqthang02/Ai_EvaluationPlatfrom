@@ -12,8 +12,12 @@ vi.mock("../services/api/modelConfigApi.js", () => ({
   getCapabilities: vi.fn(),
   listConfigurations: vi.fn(),
 }));
+vi.mock("../services/api/documentApi.js", () => ({
+  listDocuments: vi.fn(),
+}));
 
 import * as chatApi from "../services/api/chatApi.js";
+import * as documentApi from "../services/api/documentApi.js";
 import { ApiError } from "../services/api/httpClient.js";
 import * as modelConfigApi from "../services/api/modelConfigApi.js";
 import ChatPage from "./ChatPage.jsx";
@@ -46,6 +50,13 @@ describe("ChatPage", () => {
     chatApi.listSessions.mockResolvedValue({ items: [], total: 0 });
     modelConfigApi.listConfigurations.mockResolvedValue({ items: [] });
     modelConfigApi.getCapabilities.mockResolvedValue({ llm_configured: true, prompt_versions: ["rag-grounded-citations"] });
+    documentApi.listDocuments.mockResolvedValue({
+      items: [
+        { id: "doc-1", filename: "bao-mat-ung-dung-rag.pdf", status: "ready" },
+        { id: "doc-2", filename: "quy-trinh-van-hanh-sre-va-sla.docx", status: "ready" },
+      ],
+      total: 2,
+    });
   });
 
   it("gửi câu hỏi rồi hiện câu trả lời, nguồn trích dẫn và số đo", async () => {
@@ -54,11 +65,9 @@ describe("ChatPage", () => {
 
     await ask("Hạn nộp hồ sơ?");
 
-    expect(await screen.findByText(/Phải nộp trong 30 ngày/)).toBeInTheDocument();
+    expect(await screen.findByText("Phải nộp trong 30 ngày [1].")).toBeInTheDocument();
     expect(chatApi.askQuestion).toHaveBeenCalledWith({ question: "Hạn nộp hồ sơ?", sessionId: null, modelConfigurationId: undefined });
-    // Số [1] trong câu trả lời thành nút dẫn tới nguồn; thẻ nguồn được trích dẫn hiện tên file.
-    expect(screen.getByRole("button", { name: "Nguồn 1: quy-dinh.pdf, trang 3" })).toBeInTheDocument();
-    expect(screen.getByText("quy-dinh.pdf", { selector: ".cited-answer__card b" })).toBeInTheDocument();
+    expect(screen.getByText(/\[1\] quy-dinh\.pdf, trang 3/, { selector: "li" })).toBeInTheDocument();
     expect(screen.getByText(/1,3 s · 120 \+ 30 token · chi phí ước tính: không rõ/)).toBeInTheDocument();
     expect(screen.getByText("LLM")).toBeInTheDocument();
   });
@@ -68,7 +77,7 @@ describe("ChatPage", () => {
     render(<ChatPage />);
 
     await ask("Câu một");
-    await screen.findByText(/Phải nộp trong 30 ngày/);
+    await screen.findByText("Phải nộp trong 30 ngày [1].");
     await ask("Câu hai");
 
     await waitFor(() => expect(chatApi.askQuestion).toHaveBeenLastCalledWith({ question: "Câu hai", sessionId: "s1", modelConfigurationId: undefined }));
@@ -131,8 +140,7 @@ describe("ChatPage", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Hồ sơ nộp khi nào?" }));
 
-    expect(await screen.findByText(/Trong 30 ngày/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Nguồn 1: quy-dinh.pdf, trang 3" })).toBeInTheDocument();
+    expect(await screen.findByText("Trong 30 ngày [1].")).toBeInTheDocument();
     expect(chatApi.getSessionMessages).toHaveBeenCalledWith("s9");
     expect(screen.getByText("Các đoạn đã tham khảo (1)")).toBeInTheDocument();
   });
@@ -169,5 +177,50 @@ describe("ChatPage", () => {
     await waitFor(() => expect(chatApi.askQuestion).toHaveBeenCalledWith(expect.objectContaining({ question: "dòng một\ndòng hai" })));
     const messages = await screen.findAllByRole("article");
     expect(within(messages[0]).getByText(/dòng một/)).toBeInTheDocument();
+  });
+
+  it("lọc phạm vi tài liệu thì gửi kèm danh sách documentIds", async () => {
+    chatApi.askQuestion.mockResolvedValue(answer());
+    render(<ChatPage />);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Phạm vi tài liệu" }));
+    await userEvent.click(screen.getByRole("button", { name: "bao-mat-ung-dung-rag.pdf" }));
+    await ask("Xoay vòng khóa?");
+
+    await waitFor(() =>
+      expect(chatApi.askQuestion).toHaveBeenCalledWith({
+        question: "Xoay vòng khóa?",
+        sessionId: null,
+        modelConfigurationId: undefined,
+        documentIds: ["doc-1"],
+      }),
+    );
+  });
+
+  it("bấm câu hỏi gợi ý thì gửi ngay và cho phép sao chép câu trả lời", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    chatApi.askQuestion.mockResolvedValue(answer());
+    render(<ChatPage />);
+
+    const starter = await screen.findByRole("button", { name: /xoay vòng khóa/i });
+    await userEvent.click(starter);
+
+    expect(await screen.findByText("Phải nộp trong 30 ngày [1].")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Sao chép câu trả lời" }));
+    expect(writeText).toHaveBeenCalledWith("Phải nộp trong 30 ngày [1].");
+  });
+
+  it("cho phép bấm Thử lại khi câu hỏi trước bị lỗi", async () => {
+    chatApi.askQuestion
+      .mockRejectedValueOnce(new ApiError("Quá thời gian chờ", { status: 502 }))
+      .mockResolvedValueOnce(answer());
+    render(<ChatPage />);
+
+    await ask("Câu bị lỗi");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Quá thời gian chờ");
+    await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+
+    expect(await screen.findByText("Phải nộp trong 30 ngày [1].")).toBeInTheDocument();
   });
 });

@@ -130,6 +130,8 @@ class EvaluationService:
             ("LLM", f"{config.get('llm_provider')}/{config.get('llm_model')}"),
             ("embedding", config.get("embedding_model")),
             ("prompt", config.get("prompt_version")),
+            # Lượt chạy cũ chưa ghi trường này; khi đó chỉ có truy xuất vector.
+            ("cách truy xuất", config.get("retrieval_mode", "vector")),
             ("top_k", config.get("top_k")),
             ("temperature", config.get("temperature")),
             ("chunk size / overlap", f"{config.get('chunk_size')} / {config.get('chunk_overlap')}"),
@@ -245,7 +247,7 @@ class EvaluationRunService:
                     case.id,
                     case.question,
                     case.expected_behavior,
-                    [Span(r["document_content_hash"], r["char_start"], r["char_end"]) for r in case.reference_contexts],
+                    [Span(r["document_content_hash"], r["char_start"], r["char_end"], r.get("fact")) for r in case.reference_contexts],
                     ground_truth=case.ground_truth_answer,
                 )
                 for case in cases
@@ -287,6 +289,7 @@ def _config_snapshot(config: ModelConfiguration) -> dict:
         "embedding_provider": config.embedding_provider,
         "embedding_model": config.embedding_model,
         "prompt_version": config.prompt_version,
+        "retrieval_mode": config.retrieval_mode,
         "top_k": config.top_k,
         "temperature": config.temperature,
         "chunk_size": config.chunk_size,

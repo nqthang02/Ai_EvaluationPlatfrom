@@ -4,6 +4,9 @@ import platform
 from datetime import datetime, timezone
 from importlib import metadata
 
+from ai_engine.pipeline.context_builder import CONTEXT_LAYOUT
+from ai_engine.pipeline.prompt_guard import GUARD_RULESET
+
 _PACKAGES = ("fastapi", "sqlalchemy", "pgvector", "sentence-transformers", "transformers", "torch", "pypdf", "python-docx")
 
 
@@ -22,5 +25,7 @@ def snapshot(**extra) -> dict:
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "python": platform.python_version(),
         "packages": package_versions(),
+        "prompt_guard_ruleset": GUARD_RULESET,
+        "context_layout": CONTEXT_LAYOUT,
         **extra,
     }

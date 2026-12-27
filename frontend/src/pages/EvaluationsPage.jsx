@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import DetailPanel from "../components/DetailPanel.jsx";
+import { DownloadIcon } from "../components/Icons.jsx";
 import MetricBars from "../components/MetricBars.jsx";
-import RunProgress from "../components/RunProgress.jsx";
-import { useRunNotifications } from "../hooks/useRunNotifications.js";
+import RunProgressBar from "../components/RunProgressBar.jsx";
 import { describeError, formatCost, formatDateTime, formatLatency } from "../formatting.js";
 import {
   CATEGORY_LABELS,
@@ -18,14 +17,6 @@ import { getCapabilities, listConfigurations } from "../services/api/modelConfig
 
 const POLL_MS = 2000;
 const UNFINISHED = new Set(["pending", "running"]);
-
-const isUnfinished = (status) => UNFINISHED.has(status);
-
-function describeFinishedRun(run) {
-  const done = run.completed_cases + run.failed_cases;
-  if (run.status === "completed") return { tone: "success", title: "Lượt đánh giá hoàn tất", detail: `${done}/${run.total_cases} câu` };
-  return { tone: "error", title: "Lượt đánh giá bị lỗi", detail: run.error_message ?? `Dừng ở ${done}/${run.total_cases} câu` };
-}
 
 export default function EvaluationsPage() {
   const [runs, setRuns] = useState([]);
@@ -44,8 +35,6 @@ export default function EvaluationsPage() {
     loadRuns();
   }, [loadRuns]);
 
-  useRunNotifications(runs, { isUnfinished, describe: describeFinishedRun });
-
   // Còn lượt đang chạy thì cập nhật định kỳ để thấy tiến độ.
   const hasUnfinished = runs.some((run) => UNFINISHED.has(run.status));
   useEffect(() => {
@@ -62,39 +51,47 @@ export default function EvaluationsPage() {
   const selected = runs.find((run) => run.id === selectedId) ?? null;
 
   return (
-    <section className="evaluations-layout">
-      <div className="evaluations-side">
-        <NewEvaluationForm onCreated={handleCreated} onError={setError} />
-        <h2>Các lượt đánh giá</h2>
-        {runs.length === 0 ? (
-          <p className="muted">Chưa có lượt đánh giá nào.</p>
-        ) : (
-          <ul className="plain-list">
-            {runs.map((run) => (
-              <li key={run.id}>
-                <button
-                  type="button"
-                  className={`list-button run-list-item${run.id === selectedId ? " active" : ""}`}
-                  onClick={() => setSelectedId(run.id)}
-                >
-                  <span>{formatDateTime(run.created_at)}</span>
-                  <span className={`badge badge--run-${run.status}`}>{RUN_STATUS_LABELS[run.status]}</span>
-                  <span className="muted">
-                    {run.environment?.model_configuration?.llm_model ?? "?"} · {run.completed_cases + run.failed_cases}/{run.total_cases} câu
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <div className="evaluations-main">
-        {error && (
-          <div className="alert alert--error" role="alert">
-            {error}
-          </div>
-        )}
-        {selected ? <RunDetail run={selected} onError={setError} /> : <p className="empty-state">Chọn một lượt đánh giá để xem kết quả.</p>}
+    <section>
+      <header className="page-header">
+        <div>
+          <h1>Đánh giá</h1>
+          <p className="muted">Chạy đánh giá tự động trên phiên bản dataset đã duyệt để đo chất lượng truy xuất và câu trả lời.</p>
+        </div>
+      </header>
+      <div className="evaluations-layout">
+        <div className="evaluations-side">
+          <NewEvaluationForm onCreated={handleCreated} onError={setError} />
+          <h2>Các lượt đánh giá</h2>
+          {runs.length === 0 ? (
+            <p className="hint">Chưa có lượt đánh giá nào.</p>
+          ) : (
+            <ul className="plain-list">
+              {runs.map((run) => (
+                <li key={run.id}>
+                  <button
+                    type="button"
+                    className={`list-button run-list-item${run.id === selectedId ? " active" : ""}`}
+                    onClick={() => setSelectedId(run.id)}
+                  >
+                    <span className="run-list-item__title">{formatDateTime(run.created_at)}</span>
+                    <span className={`badge badge--run-${run.status}`}>{RUN_STATUS_LABELS[run.status]}</span>
+                    <span className="run-list-item__meta">
+                      {run.environment?.model_configuration?.llm_model ?? "?"} · {run.completed_cases + run.failed_cases}/{run.total_cases} câu
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="evaluations-main">
+          {error && (
+            <div className="alert alert--error" role="alert">
+              {error}
+            </div>
+          )}
+          {selected ? <RunDetail run={selected} onError={setError} /> : <p className="empty-state">Chọn một lượt đánh giá để xem kết quả.</p>}
+        </div>
       </div>
     </section>
   );
@@ -235,27 +232,20 @@ function RunDetail({ run, onError }) {
           <h2>
             Lượt đánh giá <span className={`badge badge--run-${run.status}`}>{RUN_STATUS_LABELS[run.status]}</span>
           </h2>
-          <p className="muted">
+          <p className="hint mono">
             Dataset phiên bản {dataset.version_number ?? "?"} · {config.llm_provider}/{config.llm_model} · top_k={config.top_k} · prompt{" "}
-            {config.prompt_version} · chunk {config.chunk_size}/{config.chunk_overlap} · judge: {run.judge_model ?? "không dùng"}
+            {config.prompt_version} · truy xuất {config.retrieval_mode ?? "vector"} · chunk {config.chunk_size}/{config.chunk_overlap} · judge: {run.judge_model ?? "không dùng"}
           </p>
         </div>
         <button type="button" className="button button--ghost" onClick={handleDownload} disabled={run.status !== "completed"}>
+          <DownloadIcon size={15} />
           Tải báo cáo CSV
         </button>
       </header>
 
-      <RunProgress
-        key={run.id}
-        status={run.status}
-        completed={progress}
-        total={run.total_cases}
-        unit="câu"
-        failed={run.failed_cases}
-        createdAt={run.created_at}
-        startedAt={run.started_at}
-        finishedAt={run.finished_at}
-      />
+      {UNFINISHED.has(run.status) && (
+        <RunProgressBar completed={run.completed_cases} total={run.total_cases} status={run.status} />
+      )}
       {run.error_message && <p className="alert alert--error">{run.error_message}</p>}
       {warnings.map((warning) => (
         <p key={warning} className="notice">
@@ -271,7 +261,7 @@ function RunDetail({ run, onError }) {
         <section className="card">
           <h3>Phân loại lỗi</h3>
           {categories.length === 0 ? (
-            <p className="muted">Chưa có.</p>
+            <p className="hint">Chưa có.</p>
           ) : (
             <ul className="category-list">
               {categories.map(([category, count]) => (
@@ -283,7 +273,7 @@ function RunDetail({ run, onError }) {
                   >
                     {CATEGORY_LABELS[category] ?? category}
                   </button>
-                  <span>{count}</span>
+                  <span className="mono">{count}</span>
                 </li>
               ))}
             </ul>
@@ -316,134 +306,68 @@ function RunDetail({ run, onError }) {
           </label>
         </div>
       </div>
-      <ResultRows results={results.items} />
+      <ol className="result-list">
+        {results.items.map((result) => (
+          <ResultItem key={result.id} result={result} />
+        ))}
+      </ol>
     </article>
   );
 }
 
-const CATEGORY_COLORS = {
-  ok: "var(--ok)",
-  hallucination: "var(--danger)",
-  error: "var(--danger)",
-  false_refusal: "var(--warn)",
-  retrieval_miss: "var(--warn)",
-  unsupported_claims: "var(--warn)",
-};
-
-function describeExpectation(result) {
-  return result.expected_behavior === "answer" ? "trả lời" : "từ chối (không đủ thông tin)";
-}
-
-// Danh sách câu hỏi dạng dòng gọn; bấm một dòng mở panel chi tiết bên phải (J/K chuyển câu, Esc đóng).
-function ResultRows({ results }) {
-  // Lưu id thay vì vị trí: danh sách được tải lại khi lượt đang chạy hoặc khi đổi bộ lọc. Câu còn trong danh sách
-  // thì panel giữ nguyên; câu không còn (bị lọc ra) thì panel tự đóng.
-  const [open, setOpen] = useState({ id: null, direction: 0 });
-  const rowRefs = useRef(new Map());
-
-  const openIndex = open.id === null ? -1 : results.findIndex((result) => result.id === open.id);
-  const move = useCallback((index, direction) => setOpen({ id: results[index].id, direction }), [results]);
-  const close = useCallback(() => {
-    rowRefs.current.get(open.id)?.focus({ preventScroll: true });
-    setOpen({ id: null, direction: 0 });
-  }, [open.id]);
-
-  const current = openIndex >= 0 ? results[openIndex] : null;
-
+function ResultItem({ result }) {
   return (
-    <>
-      <ol className="detail-rows">
-        {results.map((result, index) => (
-          <li key={result.id}>
-            <button
-              ref={(element) => (element ? rowRefs.current.set(result.id, element) : rowRefs.current.delete(result.id))}
-              type="button"
-              className={`detail-row${open.id === result.id ? " is-on" : ""}`}
-              aria-label={`Câu ${index + 1}: ${result.question}`}
-              aria-describedby={`result-meta-${result.id}`}
-              aria-current={open.id === result.id ? "true" : undefined}
-              onClick={() => move(index, 0)}
-            >
-              <span className="detail-row__mark" style={{ background: CATEGORY_COLORS[result.category] ?? "var(--muted)" }} aria-hidden="true">
-                {index + 1}
-              </span>
-              <span className="detail-row__text">
-                <b>{result.question}</b>
-                <small id={`result-meta-${result.id}`}>
-                  {CATEGORY_LABELS[result.category] ?? result.category} · kỳ vọng {describeExpectation(result)} · {formatLatency(result.latency_ms)}
-                </small>
-              </span>
-              <em className="detail-row__tag" aria-hidden="true">
-                {CATEGORY_LABELS[result.category] ?? result.category}
-              </em>
-            </button>
-          </li>
-        ))}
-      </ol>
-      <DetailPanel index={current ? openIndex : null} count={results.length} direction={open.direction} label="Chi tiết câu hỏi" itemLabel="Câu" onMove={move} onClose={close}>
-        {current && <ResultDetail result={current} />}
-      </DetailPanel>
-    </>
-  );
-}
-
-function ResultDetail({ result }) {
-  return (
-    <>
-      <span className="badge">{CATEGORY_LABELS[result.category] ?? result.category}</span>
-      <h3 className="detail-panel__title prose-wrap">{result.question}</h3>
-      <div className="detail-panel__facts">
-        <div>
-          <small>Kỳ vọng</small>
-          <b>{describeExpectation(result)}</b>
-        </div>
-        <div>
-          <small>Độ trễ</small>
-          <b>{formatLatency(result.latency_ms)}</b>
-        </div>
-        <div>
-          <small>Chi phí</small>
-          <b>{formatCost(result.estimated_cost)}</b>
-        </div>
+    <li className={`result-item result-item--${result.category}`}>
+      <div className="result-item__head">
+        <strong className="prose-wrap">{result.question}</strong>
+        <span className="badge">{CATEGORY_LABELS[result.category] ?? result.category}</span>
       </div>
+      <p className="hint mono">
+        Kỳ vọng: {result.expected_behavior === "answer" ? "trả lời" : "từ chối (không đủ thông tin)"} · {formatLatency(result.latency_ms)} · chi
+        phí {formatCost(result.estimated_cost)}
+      </p>
       {result.error_message && <p className="cell-error">{result.error_message}</p>}
-
-      <h4>Câu trả lời của hệ thống</h4>
-      <p className="prose-wrap">{result.answer ?? "—"}</p>
-      {result.ground_truth_answer && (
-        <>
-          <h4>Đáp án tham chiếu</h4>
-          <p className="prose-wrap">{result.ground_truth_answer}</p>
-        </>
-      )}
-      <h4>Metric</h4>
-      <ul className="metric-inline">
-        {result.metrics.map((metric) => (
-          <li key={`${metric.metric_name}-${metric.k ?? ""}`}>
-            {metricName(metric)}:{" "}
-            {metric.status === "computed" ? formatScore(metric.value) : METRIC_STATUS_LABELS[metric.status] ?? metric.status}
-            {metric.details?.reason && <span className="muted"> ({metric.details.reason})</span>}
-          </li>
-        ))}
-      </ul>
-      <h4>Đoạn lấy về</h4>
-      {result.contexts.length === 0 ? (
-        <p className="muted">Không có.</p>
-      ) : (
-        <ol className="context-list">
-          {result.contexts.map((context) => (
-            <li key={context.rank}>
-              <span className="muted">
-                #{context.rank} · {context.filename}
-                {context.page_number ? ` · trang ${context.page_number}` : ""} · điểm {context.score}
-                {context.relevant === true && " · đúng"}
-                {context.relevant === false && " · không khớp tham chiếu"}
-              </span>
-              <blockquote className="prose-wrap">{context.snippet}</blockquote>
-            </li>
-          ))}
-        </ol>
-      )}
-    </>
+      <details>
+        <summary>Chi tiết: câu trả lời, metric, đoạn lấy về</summary>
+        <div className="result-item__body">
+          <h4>Câu trả lời của hệ thống</h4>
+          <p className="prose-wrap">{result.answer ?? "—"}</p>
+          {result.ground_truth_answer && (
+            <>
+              <h4>Đáp án tham chiếu</h4>
+              <p className="prose-wrap">{result.ground_truth_answer}</p>
+            </>
+          )}
+          <h4>Metric</h4>
+          <ul className="metric-inline">
+            {result.metrics.map((metric) => (
+              <li key={`${metric.metric_name}-${metric.k ?? ""}`}>
+                {metricName(metric)}:{" "}
+                {metric.status === "computed" ? formatScore(metric.value) : METRIC_STATUS_LABELS[metric.status] ?? metric.status}
+                {metric.details?.reason && <span className="muted"> ({metric.details.reason})</span>}
+              </li>
+            ))}
+          </ul>
+          <h4>Đoạn lấy về</h4>
+          {result.contexts.length === 0 ? (
+            <p className="muted">Không có.</p>
+          ) : (
+            <ol className="context-list">
+              {result.contexts.map((context) => (
+                <li key={context.rank}>
+                  <span className="muted">
+                    #{context.rank} · {context.filename}
+                    {context.page_number ? ` · trang ${context.page_number}` : ""} · điểm {context.score}
+                    {context.relevant === true && " · đúng"}
+                    {context.relevant === false && " · không khớp tham chiếu"}
+                  </span>
+                  <blockquote className="prose-wrap">{context.snippet}</blockquote>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      </details>
+    </li>
   );
 }

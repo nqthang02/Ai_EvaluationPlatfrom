@@ -33,6 +33,7 @@ export const CATEGORY_LABELS = {
   ok: "Đạt",
   hallucination: "Bịa (trả lời khi nên từ chối)",
   false_refusal: "Từ chối sai",
+  empty_answer: "Rỗng (chỉ có số trích dẫn)",
   retrieval_miss: "Truy xuất trượt",
   unsupported_claims: "Ý không có căn cứ",
   error: "Lỗi hệ thống",

@@ -1,4 +1,4 @@
-Bài "Sao Hỏa" từ Wikipedia tiếng Việt (https://vi.wikipedia.org/wiki/Sao_H%E1%BB%8Fa), phiên bản 75685980 ngày 2026-11-01. Giấy phép CC BY-SA 4.0. Lấy văn bản thuần, không chỉnh sửa nội dung.
+Bài "Sao Hỏa" từ Wikipedia tiếng Việt (https://vi.wikipedia.org/wiki/Sao_H%E1%BB%8Fa), phiên bản 75685980 ngày 2026-11-01. Giấy phép CC BY-SA 4.0. Đã bỏ mục tham khảo cuối trang và số trang chú thích.
 
 Sao Hỏa hay Hỏa Tinh (chữ Hán: 火星; tiếng Anh: Mars) là hành tinh thứ tư ở Hệ Mặt Trời và là hành tinh đất đá ở xa Mặt Trời nhất, với bán kính bé thứ hai so với các hành tinh khác. Sao Hoả có màu cam đỏ do bề mặt của hành tinh được bao phủ bởi lớp vụn sắt(III) oxit, do đó còn có tên gọi khác là "hành tinh đỏ". Vì bán cầu Bắc của Sao Hoả có bồn trũng Bắc Cực chiếm đến 40% diện tích hành tinh, so bán cầu Nam thì bán cầu Bắc phẳng hơn và ít hố va chạm hơn. Khí quyển của Sao Hoả khá mỏng với thành phần chính là cacbon dioxit. Ở hai cực Sao Hoả là lớp băng được làm bằng nước. Sao Hoả có hai vệ tinh tự nhiên: Phobos và Deimos.
 Một ngày ở trên Sao Hoả dài khoảng 24,5 tiếng và Sao Hoả có các mùa giống như ở trên Trái Đất, vì hành tinh này có trục quay nghiêng 25°. Thời gian để Sao Hoả quay một vòng quanh Mặt Trời là 1,88 năm Trái Đất. Nhiệt độ trên bề mặt Sao Hoả biến thiên khá nhiều, thường rơi khoảng từ −110 °C đến 35 °C. Vỏ ngoài của Sao Hoả có nhiều nguyên tố silicon, oxy (trong dạng oxit) và sắt, lớp phủ ở bên trong vỏ chứa silicat rắn, còn lớp lõi ở bên trong cùng chứa nhiều nguyên tố sắt, niken và lưu huỳnh. Sao Hoả hiện tại có nhiều biến động về địa chất, với những cơn lốc xoáy làm bay bụi và các trận động đất xảy ra thường xuyên. Trên Sao Hoả có Olympus Mons là đỉnh núi cao nhất và hẻm núi Valles Marineris thuộc dạng dài nhất trong Hệ Mặt Trời.
@@ -231,56 +231,3 @@ Tác giả Jonathan Swift đã từng miêu tả về các Mặt Trăng của Sa
 Một nhân vật truyện tranh thể hiện trí thông minh Sao Hỏa, Marvin, đã xuất hiện trên truyền hình năm 1948 trong bộ phim hoạt hình Looney Tunes của hãng Warner Brothers, và nó vẫn còn tiếp tục xuất hiện trong văn hóa đại chúng phương Tây hiện nay.
 Sau khi các tàu Mariner và Viking gửi về các bức ảnh chụp Sao Hỏa, một thế giới không có sự sống và những kênh đào, thì những quan niệm về nền văn minh Sao Hỏa ngay lập tức bị từ bỏ, và thay vào đó là những miêu tả về viễn cảnh con người sẽ đến khai phá hành tinh này, nổi tiếng nhất có lẽ là tác phẩm bộ ba Sao Hỏa của Kim Stanley Robinson. Những suy đoán giả khoa học về Khuôn mặt trên Sao Hỏa và những địa hình bí ẩn khác được chụp bởi các tàu quỹ đạo đã trở thành bối cảnh phổ biến cho những tác phẩm khoa học viễn tưởng, đặc biệt trong phim ảnh.
 Bối cảnh con người trên Sao Hỏa đấu tranh giành độc lập khỏi Trái Đất cũng là một nội dung chính trong tiểu thuyết của Greg Bear cũng như bộ phim Total Recall (dựa trên câu chuyện ngắn của Philip K. Dick) và sê ri truyền hình Babylon 5. Một số trò chơi cũng sử dụng bối cảnh này, bao gồm Red Faction và Zone of the Enders. Sao Hỏa (và vệ tinh của nó) cũng xuất hiện trong video game nhượng quyền thương mại Doom và Martian Gothic.
-
-
-Xem thêm
-Địa khai hóa
-Khí quyển Sao Hỏa
-Kênh đào Sao Hỏa
-
-
-Chú thích
-
-
-Tham khảo
- 
-
-
-Liên kết ngoài
-
-Hoả tinh tại Từ điển bách khoa Việt Nam
-Mars (planet) tại Encyclopædia Britannica (bằng tiếng Anh)
-Sao Hỏa trên DMOZ
-Mars Exploration Program tại NASA.gov
-Mars Trek – An integrated map browser of maps and datasets for Mars
-Google Mars và Google Mars 3D, bản đồ tương tác hành tinh
-Geody Mars, trang web lập bản đồ hỗ trợ bởi NASA World Wind, Celestia và các ứng dụng khác
-Interactive 3D Gravity simulation of the Martian system and all the operational spacecraft in orbit around it as of the 12'th of June 2020
-Mars Exploration Rovers - NASA Mars - Trang của 2 rô-bô thám hiểm Spirit và Opportunity
-The Global Topography of Mars from MOLA
-Vision to explore Mars - Thị điều quảng cáo cách nhìn tương lai Sao Hỏa bởi NASA Lưu trữ ngày 12 tháng 3 năm 2017 tại Wayback Machine
-Phát hiện những mạch phun trên Sao Hỏa 21/8/2006
-Sao Hỏa có nhiều hồ băng lớn V.L, VnExpress 22/11/2008
-
-
-Hình ảnh
-Mars images by NASA's Planetary Photojournal
-Mars images by NASA's Mars Exploration Program
-Mars images by Malin Space Science Systems
-HiRISE image catalog by the University of Arizona
-
-
-Video
-Rotating color globe of Mars by the National Oceanic and Atmospheric Administration
-Rotating geological globe of Mars by the United States Geological Survey
-NASA's Curiosity Finds Ancient Streambed – First Evidence of Water on Mars trên YouTube by The Science Channel (2012, 4:31)
-Flight Into Mariner Valley by Arizona State University
-High resolution video simulation of rotating Mars by Seán Doran, showing Arabia Terra, Valles Marineris and Tharsis (see album for more)
-Mars rover captures high-resolution panorama of its home (NASA)
-
-
-Tài nguyên bản đồ
-Mars nomenclature and quadrangle maps with feature names by the United States Geological Survey
-Geological map of Mars by the United States Geological Survey
-Viking orbiter photomap Lưu trữ ngày 24 tháng 2 năm 2009 tại Wayback Machine by Eötvös Loránd University
-Mars Global Surveyor topographical map by Eötvös Loránd University

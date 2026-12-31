@@ -78,7 +78,7 @@ python scripts/import_corpus.py --email ban@example.com --password "..." \
 
 ## Dataset "Các hành tinh"
 
-`evaluation/datasets/planet_cases.json` có 59 câu: 47 câu có đáp án (gồm câu so sánh nhiều hành tinh, câu có số liệu mâu thuẫn và câu tóm tắt) và 12 câu không có đáp án. Mỗi câu trích đã được kiểm tra bằng script là khớp nguyên văn và chỉ xuất hiện một lần. **Do AI soạn và rà soát, chưa có người đọc độc lập.**
+`evaluation/datasets/planet_cases.json` có 59 câu: 48 câu có đáp án (gồm câu so sánh nhiều hành tinh, câu có số liệu mâu thuẫn và câu tóm tắt) và 11 câu không có đáp án. Mỗi câu trích đã được kiểm tra bằng script là khớp nguyên văn và chỉ xuất hiện một lần. **Do AI soạn và rà soát, chưa có người đọc độc lập.**
 
 Dataset này cần cả 15 bài. Nạp cả hai thư mục bằng cùng một tài khoản:
 

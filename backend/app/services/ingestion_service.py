@@ -9,6 +9,7 @@ Giả định: chỉ một tiến trình backend (một worker uvicorn), như c�
 """
 
 import logging
+import threading
 import time
 import uuid
 from collections.abc import Callable
@@ -32,6 +33,9 @@ UNEXPECTED_MESSAGE = "Lỗi hệ thống khi xử lý tài liệu; hãy thử x�
 
 
 class IngestionService:
+    # Chung cho mọi instance: tạo vector cho nhiều file cùng lúc không nhanh hơn trên CPU mà tốn thêm RAM cho từng file.
+    _turn = threading.Lock()
+
     def __init__(
         self,
         *,
@@ -44,6 +48,11 @@ class IngestionService:
         self._defaults = defaults
 
     def process(self, document_id: uuid.UUID, chunk_size: int | None = None, chunk_overlap: int | None = None) -> None:
+        """Xử lý lần lượt từng tài liệu; tài liệu đang chờ vẫn ở trạng thái `uploaded`."""
+        with self._turn:
+            self._process(document_id, chunk_size, chunk_overlap)
+
+    def _process(self, document_id: uuid.UUID, chunk_size: int | None, chunk_overlap: int | None) -> None:
         size = chunk_size or self._defaults.chunk_size
         overlap = self._defaults.chunk_overlap if chunk_overlap is None else chunk_overlap
         started = time.monotonic()

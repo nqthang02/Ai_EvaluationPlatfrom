@@ -19,7 +19,11 @@ def get_engine() -> Engine:
 
 
 def get_session() -> Iterator[Session]:
-    """Dependency của FastAPI: một session cho mỗi request, tự đóng khi xong."""
+    """Dependency của FastAPI: một session cho mỗi request, tự đóng khi xong.
+
+    Luôn khai báo `Depends(get_session, scope="function")`. Mặc định của FastAPI chỉ đóng session sau khi tác vụ nền chạy
+    xong, nên mỗi file đang xử lý hoặc lượt đánh giá đang chạy sẽ giữ một kết nối và làm cạn pool.
+    """
     with Session(get_engine()) as session:
         yield session
 

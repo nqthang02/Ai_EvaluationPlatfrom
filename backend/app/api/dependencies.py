@@ -30,11 +30,11 @@ from app.services.model_config_service import ModelConfigService
 _bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def get_auth_service(session: Session = Depends(get_session)) -> AuthService:
+def get_auth_service(session: Session = Depends(get_session, scope="function")) -> AuthService:
     return AuthService(UserRepository(session))
 
 
-def get_document_service(session: Session = Depends(get_session)) -> DocumentService:
+def get_document_service(session: Session = Depends(get_session, scope="function")) -> DocumentService:
     return DocumentService(DocumentRepository(session))
 
 
@@ -46,22 +46,22 @@ def get_pipeline() -> RagPipeline:
     return get_rag_pipeline()
 
 
-def get_model_config_service(session: Session = Depends(get_session)) -> ModelConfigService:
+def get_model_config_service(session: Session = Depends(get_session, scope="function")) -> ModelConfigService:
     return ModelConfigService(ModelConfigRepository(session), get_rag_defaults())
 
 
 def get_chat_service(
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_session, scope="function"),
     pipeline: RagPipeline = Depends(get_pipeline),
 ) -> ChatService:
     return ChatService(ChatRepository(session), ModelConfigService(ModelConfigRepository(session), get_rag_defaults()), pipeline)
 
 
-def get_dataset_service(session: Session = Depends(get_session)) -> DatasetService:
+def get_dataset_service(session: Session = Depends(get_session, scope="function")) -> DatasetService:
     return DatasetService(DatasetRepository(session))
 
 
-def get_evaluation_service(session: Session = Depends(get_session)) -> EvaluationService:
+def get_evaluation_service(session: Session = Depends(get_session, scope="function")) -> EvaluationService:
     return EvaluationService(
         EvaluationRepository(session),
         DatasetRepository(session),
@@ -73,7 +73,7 @@ def get_evaluation_run_service() -> EvaluationRunService:
     return EvaluationRunService(session_factory=open_session, pipeline_provider=get_pipeline, judge_client_for=llm_client_for_model)
 
 
-def get_security_service(session: Session = Depends(get_session)) -> SecurityService:
+def get_security_service(session: Session = Depends(get_session, scope="function")) -> SecurityService:
     return SecurityService(SecurityRepository(session), ModelConfigService(ModelConfigRepository(session), get_rag_defaults()))
 
 
@@ -83,7 +83,7 @@ def get_security_run_service() -> SecurityRunService:
     )
 
 
-def get_benchmark_service(session: Session = Depends(get_session)) -> BenchmarkService:
+def get_benchmark_service(session: Session = Depends(get_session, scope="function")) -> BenchmarkService:
     configs = ModelConfigService(ModelConfigRepository(session), get_rag_defaults())
     return BenchmarkService(
         BenchmarkRepository(session), EvaluationService(EvaluationRepository(session), DatasetRepository(session), configs), configs

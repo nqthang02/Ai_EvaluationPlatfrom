@@ -1,3 +1,5 @@
+import threading
+import time
 import uuid
 from pathlib import Path
 
@@ -6,6 +8,8 @@ from sqlalchemy import select
 
 from ai_engine.embeddings.base_embedder import InputTooLongError
 from app.core.config import settings
+from app.database.session import get_session
+from app.main import app
 from app.models import Document, DocumentChunk
 from app.services.ingestion_service import INTERRUPTED_MESSAGE, UNEXPECTED_MESSAGE
 
@@ -231,3 +235,41 @@ def test_recovery_marks_unfinished_documents_as_failed_but_leaves_finished_ones(
     assert _detail(api_client, headers, finished["id"])["status"] == "ready"
     stuck_detail = _detail(api_client, headers, stuck["id"])
     assert (stuck_detail["status"], stuck_detail["error_message"]) == ("failed", INTERRUPTED_MESSAGE)
+
+
+def test_request_session_is_closed_before_background_processing(
+    api_client, make_authenticated_user, ingestion_service, db_session, monkeypatch
+):
+    headers = make_authenticated_user()
+    events = []
+
+    def session_that_records_closing():
+        yield db_session
+        events.append("request session closed")
+
+    monkeypatch.setitem(app.dependency_overrides, get_session, session_that_records_closing)
+    monkeypatch.setattr(ingestion_service, "_process", lambda *args: events.append("processing"))
+
+    _upload(api_client, headers, "a.txt", b"noi dung")
+
+    assert events == ["request session closed", "processing"]
+
+
+def test_documents_are_processed_one_at_a_time(ingestion_service, monkeypatch):
+    running, most = 0, 0
+
+    def slow_process(*args):
+        nonlocal running, most
+        running += 1
+        most = max(most, running)
+        time.sleep(0.02)
+        running -= 1
+
+    monkeypatch.setattr(ingestion_service, "_process", slow_process)
+    threads = [threading.Thread(target=ingestion_service.process, args=(uuid.uuid4(),)) for _ in range(5)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert most == 1

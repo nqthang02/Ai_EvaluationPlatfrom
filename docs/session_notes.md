@@ -1,6 +1,25 @@
 # SESSION NOTES
 
-## Phiên 2026-12-26 (mới nhất)
+## Phiên 2026-12-31 (mới nhất)
+
+### Đã làm
+- Thêm corpus và dataset "Các hành tinh", làm sạch corpus Hệ Mặt Trời, sửa lỗi cạn kết nối khi tải nhiều file, đo lại vector và hybrid.
+
+### Quyết định
+- Giữ `vector` làm mặc định: hybrid tìm đoạn tốt hơn nhưng câu trả lời chưa được chứng minh là tốt hơn (`docs/error_analysis.md` Phần E).
+- Không thêm tên bài vào đoạn khi tạo vector: thử nghiệm không cho thấy lợi ích chắc chắn.
+
+### Lưu ý
+- Dataset "Hệ Mặt Trời" chỉ dùng với riêng 5 bài của nó; "Các hành tinh" cần cả 15 bài (`docs/corpus_sources.md`).
+
+### Việc còn lại
+1. Thử model trả lời lớn hơn.
+2. Người đọc lại một phần câu hỏi và điểm chấm.
+3. Deploy backend.
+
+---
+
+## Phiên 2026-12-26
 
 ### Đã làm
 - Sửa bộ lọc injection, escape prompt, phân loại từ chối và CSV injection; thêm PI-04, MD-04 và `judge-document-aware`. Chi tiết: `docs/progress_log.md`, `docs/security_testing.md` mục 5.5.

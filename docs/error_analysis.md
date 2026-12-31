@@ -153,3 +153,41 @@
 ### 5. Đề xuất (thay cho Phần C mục 5 về hybrid)
 - Giữ `vector` và `rag-grounded-citations` làm mặc định. Chỉ đổi sang hybrid khi bộ nhiều chủ đề cho thấy câu trả lời tốt hơn và không bịa nhiều hơn.
 - Lỗi còn lại phần lớn nằm ở khả năng đọc của model 3B; bước đáng thử tiếp là so sánh với một model trả lời lớn hơn.
+
+## Phần E. Bộ "Các hành tinh", 15 bài (2026-12-31)
+
+### 1. Điều kiện chạy
+- 59 câu của `planet_cases.json` trên 15 bài đã làm sạch; `qwen2.5:3b`, `rag-grounded-citations`, Top-K 5, chunk 250/50, temperature 0. Chỉ đổi cách truy xuất. Không dùng judge.
+- Benchmark `0c6aec44-fedf-41aa-8e90-769570a227e2`: 118/118 câu chạy xong, không lỗi.
+- **Sửa hai câu của dataset sau khi đọc câu trả lời, trước khi mở tên cấu hình.** Ngày tàu Huygens đáp xuống Titan bị gắn nhầm là không có đáp án. Câu về số vật thể ở vành đai Kuiper bỏ sót số liệu mâu thuẫn. Điểm nội dung dưới đây theo bản đã sửa. Hai câu này cho cùng điểm ở cả hai cấu hình và không tính vào chỉ số truy xuất.
+
+### 2. Kết quả
+
+| Chỉ số | Vector | Hybrid |
+|---|---:|---:|
+| Recall@5 (46 câu) | 0,783 | 0,913 |
+| MRR | 0,673 | 0,807 |
+| NDCG@5 | 0,684 | 0,812 |
+| **Nội dung đúng, 48 câu có đáp án** | **29** | **33** |
+| Đúng một phần | 8 | 6 |
+| Sai hoặc từ chối nhầm | 11 | 9 |
+| **Từ chối đúng, 11 câu không có đáp án** | **8** | **8** |
+| **Tổng đúng** | **37/59** | **41/59** |
+
+- **Hybrid tìm đoạn tốt hơn** (bootstrap ghép cặp 95%): Recall +0,130 [0,011; 0,261], MRR +0,134 [0,019; 0,257], NDCG +0,128 [0,025; 0,237].
+- **Chưa chứng minh được câu trả lời tốt hơn:** hybrid hơn ở 10 câu, kém ở 6 câu (McNemar p = 0,45). Gộp với Phần D: hơn 21, kém 14 (p = 0,31).
+- **Bịa như nhau:** cùng 3/11 câu, đều về nhiệt độ Titan, đường kính Triton và chu kỳ sao chổi Hale-Bopp.
+
+### 3. Lỗi đáng chú ý
+- **Model nhầm đối tượng khi đoạn đúng xếp thấp hoặc lẫn với hành tinh khác:** Sao Thủy "4 ngày" một vòng quỹ đạo, Galle phát hiện Sao Thiên Vương (hybrid); Sao Hỏa có khí quyển lạnh nhất, Maxwell Montes xa tâm Trái Đất nhất (vector).
+- **Cả hai đều sai:** ngày phát hiện Sao Diêm Vương (từ chối nhầm), chu kỳ quỹ đạo Sao Kim (lấy nhầm chu kỳ tự quay 243 ngày).
+- **Số liệu mâu thuẫn:** vẫn chỉ nêu một trong hai số.
+- **Lạc ký tự lạ:** chữ Trung Quốc hoặc chữ vô nghĩa chen vào ở vài câu, tính "một phần".
+
+### 4. Giới hạn
+- AI soạn câu hỏi và AI chấm, tên cấu hình được giấu lúc chấm; **chưa có người kiểm tra lại**.
+- Mỗi cấu hình một lượt; vẫn cùng chủ đề thiên văn. Không so trực tiếp với Phần D vì khác câu hỏi và corpus.
+
+### 5. Quyết định
+- **Giữ `vector` làm mặc định.** Điều kiện ở Phần D mục 5 (câu trả lời tốt hơn trên bộ nhiều chủ đề và không bịa nhiều hơn) chưa đạt. `hybrid` vẫn chọn được trong từng cấu hình.
+- Bước nên làm tiếp: thử model trả lời lớn hơn, vì tìm đúng đoạn hơn mà câu trả lời chưa tốt lên tương ứng.

@@ -19,14 +19,16 @@ Mã task theo danh sách task: `M<milestone>-T<số>` (ví dụ M1-T01).
 ---
 
 ### CORPUS | Thêm dữ liệu các hành tinh và sửa lỗi tải nhiều file | 2026-12-31
-- Trạng thái: Đang làm. Benchmark câu trả lời vector và hybrid trên 15 bài đang chạy, chưa có kết luận; mặc định vẫn là `vector`.
+- Trạng thái: Hoàn thành. Mặc định vẫn là `vector`.
+- Kết quả benchmark (AI chấm mù): vector 37/59, hybrid 41/59, chênh lệch chưa chắc chắn (p = 0,45); bịa như nhau 3/11. Hybrid tìm đoạn tốt hơn: Recall@5 0,913 so với 0,783. Chi tiết: `docs/error_analysis.md` Phần E.
+- Sửa hai câu sai trong `planet_cases.json` phát hiện lúc chấm (tàu Huygens, vành đai Kuiper).
 - Đã làm gì:
   - Thêm corpus `planets` (10 bài Wikipedia) và `planet_cases.json` (59 câu). AI soạn và rà soát, chưa có người đọc độc lập.
   - Làm sạch 5 bài Hệ Mặt Trời: bỏ mục cuối trang và 269 ký hiệu số trang.
   - Sửa lỗi tải 15 file cùng lúc làm một file kẹt ở `uploaded`: session của request bị giữ tới khi tác vụ nền xong nên cạn pool kết nối. Nay session đóng trước tác vụ nền, và tài liệu được xử lý lần lượt.
   - `import_corpus.py` nhận nhiều thư mục.
 - Đã kiểm tra thế nào (kết quả thật): backend unit 302 pass, 5 skipped, thêm 6 test cho script tải bài đều pass; integration 224 pass. Test đóng session thất bại với cách nối cũ. Xử lý lại 15 bài cùng lúc trên hệ thống thật: 74 giây, tất cả `ready`, không có lỗi pool. Frontend không đổi nên không chạy lại test.
-- Việc tiếp theo: chấm câu trả lời của benchmark, rồi quyết định có đổi mặc định sang hybrid không.
+- Việc tiếp theo: thử model trả lời lớn hơn; nhờ người đọc lại một phần câu hỏi và điểm chấm.
 
 ### INTEGRATE | Gộp hai bản giao diện vào `main` | 2026-12-27
 - Trạng thái: Hoàn thành.

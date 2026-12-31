@@ -173,7 +173,9 @@ Phân biệt các lớp: **Router** nhận request và validate; **Schema** là 
 | `configs/models.yaml` | Model được hỗ trợ, bảng giá kèm thời điểm lấy | Không | `cost_estimator.py`, `model_config_service.py` | | Danh sách model, giá | Tested | M3 |
 | `configs/rag_default.yaml` | Giá trị RAG mặc định (chunk size, overlap, Top-K, temperature, prompt version) | Không | `core/config.py`, `model_config_service.py` | | Cấu hình mặc định | Tested | M3 |
 | `scripts/compare_retrieval.py` | So sánh vector, từ khóa và hybrid ở nhiều cỡ chunk trên một dataset | `ai_engine`, `evaluation` | Dev | Thư mục tài liệu, file dataset | Bảng Recall, MRR, NDCG | Implemented | 2026-12 |
-| `scripts/import_corpus.py` | Nạp thư mục tài liệu và file dataset qua API | Backend | Dev | Thư mục, file dataset | Dataset trạng thái nháp | Implemented | M5 |
+| `scripts/fetch_wikipedia.py` | Tải bài Wikipedia tiếng Việt thành corpus, bỏ mục cuối trang và ký hiệu số trang; test ở `backend/tests/unit/test_fetch_wikipedia.py` | API Wikipedia | Dev | Tên bài, thư mục đích | File .txt và `sources.json` | Tested | 2026-12 |
+| `evaluation/datasets/corpus/planets/`, `evaluation/datasets/planet_cases.json` | 10 bài về các hành tinh và 59 câu hỏi (AI soạn, chưa có người đọc độc lập) | Corpus `solar-system` | `scripts/import_corpus.py` | | Dataset | Implemented | 2026-12 |
+| `scripts/import_corpus.py` | Nạp một hoặc nhiều thư mục tài liệu và file dataset qua API | Backend | Dev | Thư mục, file dataset | Dataset trạng thái nháp | Implemented | M5 |
 | `scripts/seed_demo.py` | Tạo dữ liệu demo cho kịch bản trình bày | Backend, tài liệu mẫu | Dev | | Dữ liệu mẫu trong DB | Implemented | M9 |
 | `docs/01_feasibility.md` … `docs/10_test_risk_learning.md` | Tài liệu thiết kế M1 | Không | Mọi người | | | Implemented (bản nháp chờ duyệt) | M1 |
 | `docs/11_free_deployment.md` | Kế hoạch triển khai miễn phí lên internet (Vercel cho giao diện, máy chủ container cho backend) | Không | Mọi người | | | Implemented (bản nháp chờ duyệt) | M1, thực hiện M9-T04 |

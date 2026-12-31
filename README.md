@@ -240,7 +240,14 @@ python scripts/seed_demo.py --email ban@example.com --password "mat-khau-dai"
 python scripts/import_corpus.py --email ban@example.com --password "mat-khau-dai" \
     --documents evaluation/datasets/corpus/solar-system \
     --dataset evaluation/datasets/solar_system_cases.json --name "Hệ Mặt Trời"
+
+# Nạp thêm 10 bài về các hành tinh và dataset 59 câu
+python scripts/import_corpus.py --email ban@example.com --password "mat-khau-dai" \
+    --documents evaluation/datasets/corpus/solar-system evaluation/datasets/corpus/planets \
+    --dataset evaluation/datasets/planet_cases.json --name "Các hành tinh"
 ```
+
+Hai dataset có điều kiện riêng về tài liệu: xem [docs/corpus_sources.md](docs/corpus_sources.md).
 
 Kịch bản demo từng bước: [docs/demo_script.md](docs/demo_script.md).
 

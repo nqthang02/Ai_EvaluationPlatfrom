@@ -21,7 +21,7 @@ def main() -> None:
     parser.add_argument("--api", default="http://localhost:8000")
     parser.add_argument("--email", required=True)
     parser.add_argument("--password", required=True)
-    parser.add_argument("--documents", required=True, type=Path, help="thư mục chứa các file .txt, .pdf, .docx")
+    parser.add_argument("--documents", required=True, type=Path, nargs="+", help="một hoặc nhiều thư mục chứa file .txt, .pdf, .docx")
     parser.add_argument("--dataset", required=True, type=Path, help="file JSON hoặc CSV theo định dạng import của trang Dataset")
     parser.add_argument("--name", required=True, help="tên dataset")
     args = parser.parse_args()
@@ -34,7 +34,7 @@ def main() -> None:
 
     types = {".txt": "text/plain", ".pdf": "application/pdf", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
     pending = []
-    for path in sorted(p for p in args.documents.iterdir() if p.suffix.lower() in types):
+    for path in (p for folder in args.documents for p in sorted(folder.iterdir()) if p.suffix.lower() in types):
         status, document = api.call("POST", "/api/v1/documents", files=("file", path.name, path.read_bytes(), types[path.suffix.lower()]), expected=(202, 409))
         print(f"  {path.name}: {'đang xử lý' if status == 202 else 'đã có'}")
         if status == 202:
